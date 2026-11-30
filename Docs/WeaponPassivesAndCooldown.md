@@ -23,8 +23,8 @@ This guide describes the current weapon passive and cooldown hooks so weapon, co
 | `Assets/Game/Player/Scripts/PlayerWeaponPassiveController.cs` | Player-root manager that applies/removes equipped passives and dispatches accepted hits (`NotifyServerHit`). |
 | `Assets/Game/Player/Scripts/PlayerAttack.cs` | Owns local attack input, cooldown timing, and weapon changes. |
 | `Assets/Game/Battle/Scripts/DuelPlayer.cs` | Network attack replay and hit-report RPC; calls `ServerHitReport` and then the hit-passive callback. |
-| `Assets/Game/UI/Scripts/PlayerAttackCooldownBar.cs` | UI line that displays remaining cooldown through a horizontal `Image.fillAmount`. |
-| `Assets/Game/Player/Prefabs/DuelWizard-1.prefab` | Combat player prefab with `PlayerCombatStats`, `PlayerWeaponPassiveController` and `PlayerAttackCooldownBar` attached. `DuelWizard-2` is its variant and inherits them. |
+| `Assets/Game/UI/Scripts/PlayerAttackCooldownBar.cs` | Glowing line on the health bar frame that shows the remaining attack cooldown and shortens from the right. Shown only while cooling down. |
+| `Assets/Game/Player/Prefabs/DuelWizard-1.prefab` | Combat player prefab with `PlayerCombatStats`, `PlayerWeaponPassiveController` and `PlayerAttackCooldownBar` (`HealthBarUI/Background/Cooldown`) attached. `DuelWizard-2` is its variant and inherits them. `LobbyWizard-1/2` carry their own copy of the same cooldown line. |
 
 Passive components belong on the weapon prefab, on the same GameObject as `WeaponBase` or one of its children. Do not put passive implementations on the player prefab: the weapon owns the effect definition, while the player manager owns its lifetime.
 
@@ -69,11 +69,12 @@ Set `Attack Cooldown` on the weapon component in the weapon prefab inspector. Th
 
 The cooldown duration is captured at attack start. Equipping a different weapon during a cooldown does not shorten or extend that in-progress cooldown; the next attack uses the newly equipped weapon's value and current attack-speed modifiers. A zero cooldown disables the timer gate, while the attack animation still prevents overlap.
 
-For the line below the world-space health bar (already set up on `DuelWizard-1`):
+For the glowing line on the world-space health bar (already set up on `DuelWizard-1` and `LobbyWizard-1/2` as `HealthBarUI/Background/Cooldown`):
 
-1. Create the fill `Image` as a child of the cooldown line's fixed-size background so the health bar's layout does not move as it shrinks.
-2. Add `PlayerAttackCooldownBar` to the line/fill object and assign its `Image` reference. It searches parent objects for `PlayerAttack`; assign that reference manually if the UI is not parented under the player.
-3. The script configures the image as a left-origin horizontal fill. It is hidden when ready and shrinks as remaining cooldown decreases.
+1. `Cooldown` is a fixed-size rect on the frame's bottom gold trim and holds `PlayerAttackCooldownBar`. Its child `Visual` holds everything that is drawn and stays inactive while the weapon is ready, so no empty strip shows.
+2. `Visual` has two horizontal fills (`Halo` for the soft spread, `Line` for the core) and a `Tip` whose layered glow sprites (`CooldownGlow*`, `CooldownLineHalo` in `Assets/Game/Player/Art/Textures/`) make the fill end look like a light source.
+3. Assign `visual`, `fills` and `tip` on the component. It searches parent objects for `PlayerAttack`; assign that reference manually if the UI is not parented under the player.
+4. While cooling down, the fills show `PlayerAttack.CooldownRemainingFraction` (1 right after the attack, 0 when ready): the line starts full and shortens from the right, and the tip follows its right end.
 
 ## Online weapon switching
 
