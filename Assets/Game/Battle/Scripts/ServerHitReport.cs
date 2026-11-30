@@ -15,6 +15,7 @@ public enum HitReportDecision
     WeaponNotHeld,
     UnknownAttack,
     DuplicateHit,
+    BlinkInvulnerable,
 }
 
 // 서버가 플레이어마다 이번 판에 든 적 있는 무기와 시작한 공격을 기록해 둔다.
@@ -66,6 +67,7 @@ public static class ServerHitReport
         public bool SameMatch;
         public bool AttackerHeldWeapon;
         public bool KnownStartedAttack;
+        public bool TargetBlinkInvulnerable;
         public int AttackerSlot;
         public uint AttackId;
         public byte WeaponId;
@@ -113,6 +115,9 @@ public static class ServerHitReport
         if (request.TargetCombat.HasHit(request.AttackerSlot, request.AttackId, request.HitIndex))
             return HitReportDecision.DuplicateHit;
 
+        if (!request.IsStatusTick && request.TargetBlinkInvulnerable)
+            return HitReportDecision.BlinkInvulnerable;
+
         return HitReportDecision.Accepted;
     }
 
@@ -120,6 +125,8 @@ public static class ServerHitReport
     {
         defeatedNow = false;
         HitReportDecision decision = Evaluate(in request);
+        if (decision == HitReportDecision.BlinkInvulnerable)
+            request.TargetCombat.RecordHit(request.AttackerSlot, request.AttackId, request.HitIndex);
         if (decision != HitReportDecision.Accepted) return decision;
         request.TargetCombat.ApplyAcceptedHit(
             request.AttackerSlot, request.AttackId, request.HitIndex, request.Damage, out defeatedNow);

@@ -281,25 +281,42 @@ public class MovePlaybackTests
     }
 
     [Test]
-    public void State_SerializesTo26BytesAndRoundTrips()
+    public void State_SerializesTo30BytesAndRoundTrips()
     {
         var state = new DuelMoveState
         {
-            Time = 12345.678901, Position = new Vector3(-12.345f, 0.5f, 67.891f),
+            Time = 12345.678901, Position = new Vector3(-12.345f, 0.5f, 67.891f), Segment = 7,
             Velocity = new Vector2(-3.5355f, 3.5355f), Yaw = 359.999f
         };
         using var writer = new FastBufferWriter(64, Allocator.Temp);
         writer.WriteNetworkSerializable(state);
-        Assert.That(writer.Length, Is.EqualTo(26));
+        Assert.That(writer.Length, Is.EqualTo(30));
         using var reader = new FastBufferReader(writer, Allocator.Temp);
         reader.ReadNetworkSerializable(out DuelMoveState read);
         Assert.That(read.Time, Is.EqualTo(state.Time));
         Assert.That(read.Position, Is.EqualTo(state.Position));
+        Assert.That(read.Segment, Is.EqualTo(state.Segment));
         Assert.That(Vector2.Distance(read.Velocity, state.Velocity), Is.LessThan(0.001f));
         Assert.That(Mathf.DeltaAngle(read.Yaw, state.Yaw), Is.EqualTo(0f).Within(0.01f));
         Assert.That(read.IsFinite, Is.True);
         Assert.That(new DuelMoveState { Position = new Vector3(0f, float.NaN, 0f) }.IsFinite, Is.False);
         Assert.That(new DuelMoveState { Time = double.PositiveInfinity }.IsFinite, Is.False);
+    }
+
+    [Test]
+    public void Snap_ClearsExtrapolationAndIgnoresPreviousSamplesEvenForShortBlink()
+    {
+        var playback = new MovePlayback(0.12f, 0.06f, 0.03f, 2f, 0f);
+        playback.Push(1.0, 1.05, Vector3.zero, Vector3.right * 5f, 0f);
+        playback.Advance(1.10, 0.01f, out _, out _);
+        Vector3 destination = Vector3.right * 0.15f;
+
+        playback.Snap(1.1, 1.20, destination, 80f);
+        Assert.That(playback.Push(1.09, 1.21, Vector3.back, Vector3.back * 5f, 45f), Is.False);
+        Assert.That(playback.Advance(1.25, 0.01f, out Vector3 position, out float yaw), Is.True);
+        Assert.That(position, Is.EqualTo(destination));
+        Assert.That(yaw, Is.EqualTo(80f));
+        Assert.That(playback.Velocity, Is.EqualTo(Vector3.zero));
     }
 
     [TestCase("Assets/Game/Player/Prefabs/DuelWizard-1.prefab")]

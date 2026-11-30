@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using Unity.Netcode;
 using UnityEngine;
 
@@ -36,6 +37,7 @@ public sealed class DuelPlayer : NetworkBehaviour, IAttackAuthority, IShotSink, 
     PlayerHealth playerHealth;
     PlayerBushVisibility bushVisibility;
     DuelMoveSync moveSync;
+    PlayerBlink blink;
     CameraFollow cameraFollow;
     Vector3 previousPosition;
     // 서버에만 있다.
@@ -56,6 +58,7 @@ public sealed class DuelPlayer : NetworkBehaviour, IAttackAuthority, IShotSink, 
         playerHealth = GetComponent<PlayerHealth>();
         bushVisibility = GetComponent<PlayerBushVisibility>();
         moveSync = GetComponent<DuelMoveSync>();
+        blink = GetComponent<PlayerBlink>();
     }
 
     // DuelArena가 봇을 소환하기 전에 부른다.
@@ -66,6 +69,7 @@ public sealed class DuelPlayer : NetworkBehaviour, IAttackAuthority, IShotSink, 
         Debug.Log($"[Player] Spawned slot={slot} owner={OwnerClientId} local={IsOwner} position={transform.position} rotation={transform.rotation}.");
         name = $"Player-{slot + 1}" + (IsBot ? " (Bot)" : IsOwner ? " (Me)" : "");
         previousPosition = transform.position;
+        blink?.ResetRound();
         attack.Authority = this;
         var arena = FindFirstObjectByType<DuelArena>();
         if (arena != null && TryGetComponent(out PlayerWeaponInventory inventory))
@@ -104,6 +108,7 @@ public sealed class DuelPlayer : NetworkBehaviour, IAttackAuthority, IShotSink, 
         health.OnValueChanged -= OnHealthChanged;
         // Authority는 그대로 둔다. 디스폰 뒤 Destroy 전에 남은 애니메이션 이벤트가 오프라인 공격으로 빠지지 않고 아래에서 무시된다.
         ApplyCombatState(false);
+        blink?.ResetRound();
         attack.CancelAttack();
         SpawnEffectController.Stop(slot);
         if (bushVisibility != null) bushVisibility.IsLocal = false;
@@ -199,7 +204,8 @@ public sealed class DuelPlayer : NetworkBehaviour, IAttackAuthority, IShotSink, 
     void IShotSink.Hit(AttackInfo attackInfo, int hitIndex, PlayerHealth target, float damage)
     {
         if (IsSpawned && IsOwner && target.TryGetComponent(out DuelPlayer player))
-            ReportHitRpc(player.NetworkObject, attackInfo.Id, attackInfo.WeaponId, hitIndex, damage);
+            ReportHitRpc(player.NetworkObject, attackInfo.Id, attackInfo.WeaponId, hitIndex, damage,
+                PlayerBlink.CombatTime(NetworkManager));
     }
 
     void IEnvironmentShotSink.EnvironmentHit(AttackInfo attackInfo, IEnvironmentDestructible target, bool burning)
@@ -247,9 +253,25 @@ public sealed class DuelPlayer : NetworkBehaviour, IAttackAuthority, IShotSink, 
     }
 
     [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
-    void ReportHitRpc(NetworkObjectReference target, uint attackId, byte weaponId, int hitIndex, float damage)
+    void ReportHitRpc(NetworkObjectReference target, uint attackId, byte weaponId, int hitIndex, float damage, double hitTime)
     {
         if (!IsServer || !IsSpawned) return;
+        hitTime = PlayerBlink.ClampEventTime(hitTime, PlayerBlink.CombatTime(NetworkManager));
+        if (!IsClient && combatEnabled.Value && !IsServerCombatEnded)
+            StartCoroutine(ResolveDelayedHit(target, attackId, weaponId, hitIndex, damage, hitTime));
+        else
+            ResolveHit(target, attackId, weaponId, hitIndex, damage, hitTime);
+    }
+
+    IEnumerator ResolveDelayedHit(NetworkObjectReference target, uint attackId, byte weaponId, int hitIndex, float damage, double hitTime)
+    {
+        // 공격자와 점멸 소유자의 RPC는 서로 다른 연결을 타므로 명중 보고가 먼저 도착할 수 있다.
+        yield return new WaitForSecondsRealtime(PlayerBlink.HitReportGrace);
+        if (IsSpawned) ResolveHit(target, attackId, weaponId, hitIndex, damage, hitTime);
+    }
+
+    void ResolveHit(NetworkObjectReference target, uint attackId, byte weaponId, int hitIndex, float damage, double hitTime)
+    {
         DuelPlayer player = ResolveTarget(target, out string targetLabel);
         var attackInfo = new AttackInfo(attackId, weaponId);
         bool knownAttack = serverAttackHistory.TryGetChargeRatio(attackInfo, out float chargeRatio);
@@ -263,6 +285,7 @@ public sealed class DuelPlayer : NetworkBehaviour, IAttackAuthority, IShotSink, 
             SameMatch = player != null && player.Match == Match,
             AttackerHeldWeapon = serverAttackHistory.HasHeldWeapon(weaponId),
             KnownStartedAttack = knownAttack,
+            TargetBlinkInvulnerable = player != null && player.blink != null && player.blink.WasInvulnerable(hitTime),
             AttackerSlot = slot,
             AttackId = attackId,
             WeaponId = weaponId,
@@ -398,6 +421,7 @@ public sealed class DuelPlayer : NetworkBehaviour, IAttackAuthority, IShotSink, 
         if (TryGetComponent(out CharacterController controller)) controller.enabled = IsClient && (!IsOwner || enabled);
         // 봇은 입력 컴포넌트를 끈 채로 두고 DuelBot만 켠다.
         bool input = enabled && !IsBot;
+        blink?.SetInput(input);
         if (TryGetComponent(out PlayerMovement movement)) movement.enabled = input;
         if (TryGetComponent(out PlayerAim aim)) aim.enabled = input;
         if (TryGetComponent(out PlayerAttack attack)) attack.enabled = input;

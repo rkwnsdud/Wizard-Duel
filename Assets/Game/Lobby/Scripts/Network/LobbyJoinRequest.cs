@@ -15,7 +15,8 @@ public struct LobbyJoinRequest : INetworkSerializable
     // 11: Destructible walls exclude all void-adjacent arena boundary cells.
     // 12: 맵 설정에 텔레포트 타일 쌍 수를 넣고 맵에 타일을 두며, 텔레포트 요청·상태 메시지를 추가했다.
     // 13: 전투 플레이어 상태이상에 동기화되는 스턴 상태를 추가했다.
-    public const int CurrentVersion = 13;
+    // 14: 점멸 승인·순간이동 RPC, 이동 구간 번호와 명중 보고 시각을 추가했다.
+    public const int CurrentVersion = 14;
 
     public int Version;
     public bool CreateRoom;

@@ -1074,6 +1074,7 @@ GameObject:
   - component: {fileID: 6900515569440143283}
   - component: {fileID: 8540113351749205174}
   - component: {fileID: 1402209693305070041}
+  - component: {fileID: 6310874380232536818}
   m_Layer: 0
   m_Name: DuelWizard-1
   m_TagString: Untagged
@@ -1385,6 +1386,21 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 6819b7459c4090547a4b6890d15bdf8b, type: 3}
   m_Name: 
   m_EditorClassIdentifier: WizardDuel.Game::PlayerTeleporter
+--- !u!114 &6310874380232536818
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5260635653613004030}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f5e6fa50e5dd1034b8a793e75484580b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: WizardDuel.Game::PlayerBlink
+  distance: 1.8
+  cooldown: 5
+  invulnerability: 0.15
 --- !u!1 &5441894260679568175
 GameObject:
   m_ObjectHideFlags: 0

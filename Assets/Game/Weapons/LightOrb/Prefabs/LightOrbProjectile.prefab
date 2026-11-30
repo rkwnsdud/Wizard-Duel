@@ -373,7 +373,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::LightOrbProjectile
   beamCore: {fileID: 4522455890971518933}
   beamSpeed: 50
-  maxDistance: 20
+  maxDistance: 30
   reflectionMask:
     serializedVersion: 2
     m_Bits: 1536

@@ -73,3 +73,9 @@ MonoBehaviour:
     speed: 1
     pitch: 1
     pitchVariation: 0
+  - id: 10
+    clip: {fileID: 8300000, guid: ab48e1b7acd803a43abe54c113e09815, type: 3}
+    volume: 0.55
+    speed: 1
+    pitch: 1
+    pitchVariation: 0

@@ -78,13 +78,14 @@ flowchart TD
 | 입력 | 동작 |
 |---|---|
 | <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> | 이동 |
+| <kbd>Space</kbd> | 블링크. 이동 입력 방향으로 순간이동하며, 방향 입력이 없으면 정면으로 이동 |
 | 마우스 이동 | 조준 |
 | 마우스 왼쪽 버튼 | 공격. 번개 지팡이는 누르고 있는 동안 충전하고 떼면 발사 |
 | <kbd>E</kbd> | 가까이 떨어진 무기 줍기 |
 | <kbd>Q</kbd> | 들고 있는 두 무기 바꿔 들기 |
 | <kbd>Esc</kbd> | 메뉴에서 뒤로, 로비 화면 나가기, AI 대전 그만두기 |
 
-메뉴는 <kbd>↑</kbd> <kbd>↓</kbd>로 고르고 <kbd>Enter</kbd>로 확인합니다. 공격 모션 중에는 움직일 수 없고, 무기마다 재사용 대기 시간이 있습니다. 남은 대기 시간은 체력바 아래 막대로 보입니다.
+메뉴는 <kbd>↑</kbd> <kbd>↓</kbd>로 고르고 <kbd>Enter</kbd>로 확인합니다. 공격 모션 중에는 일반 이동이 멈춥니다. 공격과 충전 도중에도 점멸할 수 있습니다. 무기 재사용 대기 시간은 체력바 아래 금테의 빛 선에, 점멸 재사용 대기 시간은 화면 하단 보조 무기 카드 옆의 `블링크` 카드에 표시됩니다.
 
 ## 무기
 
@@ -111,7 +112,7 @@ flowchart TD
 <td align="center"><img src="Docs/Readme/weapons/light-orb.png" width="56" alt=""></td>
 <td><b>빛 반사 구슬</b></td>
 <td>벽에 반사되는 빛줄기</td>
-<td>최대 5회 반사하고, 반사할 때마다 피해가 커짐. 벽 뒤의 상대를 노릴 수 있음</td>
+<td>반사를 포함해 총 30m까지 이동. 최대 5회 반사하고, 반사할 때마다 피해가 커짐</td>
 </tr>
 <tr>
 <td align="center"><img src="Docs/Readme/weapons/explosion-book.png" width="56" alt=""></td>
@@ -276,6 +277,7 @@ sequenceDiagram
 - **로비 화면의 거절·오류 사유**는 문장 대신 코드(`LobbyReason`)로 주고받고, 각 화면이 한국어 안내 문구로 바꿔 보여 줍니다.
 - **부시 시야**는 각 화면에서 따로 계산합니다. 숨은 상대는 그리지 않을 뿐이고, 충돌과 위치 동기화는 그대로입니다.
 - **텔레포트 타일**은 서버가 승인합니다. 타일 가운데에 선 플레이어의 화면이 요청하면 서버가 판과 쿨타임을 확인하고, 승인되면 그 화면이 캐릭터를 짝 타일로 옮깁니다. 자세한 규칙은 [텔레포트 타일 문서](Docs/Teleporters.md)에 있습니다.
+- **점멸**은 최대 1.8m를 순간이동하고 발동 후 0.15초 동안 새 무기 적중을 막습니다. 재사용 대기 시간은 5초입니다. 착지 검사와 동기화는 [점멸 문서](Docs/Blink.md)에 설명되어 있습니다.
 
 ## 프로젝트 구조
 
@@ -299,6 +301,7 @@ sequenceDiagram
 Wizard-Duel/
 ├─ Assets/
 │  ├─ Audio/                  효과음 라이브러리(Resources/SfxLibrary), 클립, 재생 스크립트, SfxPanel (WizardDuel.Audio)
+│  │  └─ Clips/Movement/      점멸 등 이동 효과음
 │  ├─ Effects/                재사용 가능한 독립 이펙트(Lightning) (WizardDuel.Effects)
 │  ├─ Game/                   서로 참조하는 핵심 게임플레이(WizardDuel.Game 단일 게임 어셈블리 경계)
 │  │  ├─ Common/              카메라 추적 등 기능 공통 코드

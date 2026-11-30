@@ -90,6 +90,12 @@ public sealed class MovePlayback
         Velocity = Vector3.zero;
     }
 
+    public void Snap(double sentTime, double receivedTime, Vector3 position, float yaw)
+    {
+        Reset(position, yaw);
+        Push(sentTime, receivedTime, position, Vector3.zero, yaw);
+    }
+
     // sentTime은 보낸 쪽 시계, receivedTime은 받는 쪽 시계다. 이미 받은 것보다 오래된 표본은 버리고 false를 돌려준다.
     public bool Push(double sentTime, double receivedTime, Vector3 position, Vector3 velocity, float yaw)
     {

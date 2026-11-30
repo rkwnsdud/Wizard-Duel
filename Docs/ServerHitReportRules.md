@@ -1,6 +1,6 @@
 # 서버 명중 보고 처리 규칙
 
-서버 경로는 `DuelPlayer.ReportHitRpc`(무기 명중 보고)와 `DuelPlayer.ServerApplyStatusTick`(서버 상태이상 도트 틱)이 `ServerHitReport.TryApply`를 부르고, 그 안의 `Evaluate`가 받을지 버릴지 결정하는 흐름이다.
+서버 경로는 `DuelPlayer.ReportHitRpc`(무기 명중 보고)와 `DuelPlayer.ServerApplyStatusTick`(서버 상태이상 도트 틱)이 `ServerHitReport.TryApply`에 전달되고, 그 안의 `Evaluate`가 받을지 버릴지 결정하는 흐름이다. 전용 서버는 전투 중 무기 명중 보고에 0.15초의 재정렬 여유를 둔다. 서로 다른 연결에서 온 점멸 RPC가 뒤늦게 와도 서버에서 승인된 점멸 구간을 적중 시각과 비교할 수 있다. 로컬 호스트의 명중 보고와 서버 상태이상 틱은 바로 판정한다.
 
 `DuelCombatState.TryTakeHit`은 테스트용 얇은 입구다. 같은 `ServerHitReport.TryApply` 판정을 `TryApplyTargetHit`을 통해 부르지만, 대상 단위 상태이상 틱 조건으로 검사하며 방·전투 시작·무기 이력 검사는 하지 않고 판 종료 플래그도 전달하지 않는다. 실제 서버 수신 경로가 아니고 네트워크 체력 동기화나 로그도 처리하지 않는다.
 
@@ -17,7 +17,7 @@
 
 ## 판정 순서와 규칙 목록
 
-`ServerHitReport.Evaluate`는 다음 순서로 검사한다. 처음 걸린 거절 이유(`HitReportDecision`)를 돌려주며, 거절하면 대상 체력과 타격 기록을 건드리지 않는다.
+`ServerHitReport.Evaluate`는 다음 순서로 검사하고 처음 걸린 거절 이유(`HitReportDecision`)를 돌려준다. 점멸로 막힌 타격은 재전송으로 피해를 주지 못하도록 타격 기록에 남긴다. 거절된 보고는 대상 체력을 바꾸지 않는다.
 
 | 검사 | 무기 보고 순서 | 상태이상 틱 순서 | 판정 결과 |
 |---|---:|---:|---|
@@ -33,9 +33,12 @@
 | 이번 판에 든 적 없는 무기 | 9 | 검사 안 함 | `WeaponNotHeld` |
 | 기록되지 않은 공격 번호·무기 조합 | 10 | 검사 안 함 | `UnknownAttack` |
 | 대상이 같은 공격자·공격·타격을 이미 받음 | 11 | 6 | `DuplicateHit` |
-| 모두 통과 | 12 | 7 | `Accepted` |
+| 적중 시각이 대상의 승인된 점멸 무적 구간에 속함 | 12 | 검사 안 함 | `BlinkInvulnerable` |
+| 모두 통과 | 13 | 7 | `Accepted` |
 
 예를 들어 대상이 다른 Match이면서 판도 끝났다면 무기 보고는 `DifferentMatch`가 먼저다. 아래 번호는 사유별 설명 번호이며 검사 순서는 위 표를 따른다.
+
+`BlinkInvulnerable`이면 무기 적중에 의한 피해와 패시브 상태이상이 모두 차단된다. 이미 붙은 화상 등 상태이상은 유지되며 틱 피해도 원래 일정대로 적용된다. 시각 비교 범위와 이동 동기화는 [점멸 문서](Blink.md)에 있다.
 
 ### 1. 판 종료 뒤 보고 (`RoundEnded`)
 
