@@ -28,9 +28,12 @@ public sealed class DuelCombatState
     internal bool HasHit(int attackerSlot, uint attackId, int hitIndex) =>
         hits.Contains((attackerSlot, attackId, hitIndex));
 
+    internal void RecordHit(int attackerSlot, uint attackId, int hitIndex) =>
+        hits.Add((attackerSlot, attackId, hitIndex));
+
     internal void ApplyAcceptedHit(int attackerSlot, uint attackId, int hitIndex, float damage, out bool defeatedNow)
     {
-        hits.Add((attackerSlot, attackId, hitIndex));
+        RecordHit(attackerSlot, attackId, hitIndex);
         Health = Mathf.Max(0f, Health - damage);
         defeatedNow = IsDefeated;
     }

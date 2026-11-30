@@ -13,7 +13,7 @@ public class PlayerMovement : MonoBehaviour
     void Start()
     {
         motor.ResetVisualRotation();
-        cameraTransform = Camera.main.transform;
+        cameraTransform = Camera.main != null ? Camera.main.transform : null;
     }
 
     // 월드 방향을 유지한다. 키보드로 돌아가려면 UseKeyboard를 부른다.
@@ -23,10 +23,12 @@ public class PlayerMovement : MonoBehaviour
     void Update()
     {
         if (motor.IsAttacking) { motor.StopAnimation(); return; }
-        Vector3 direction = externalDirection ?? ReadKeyboard();
+        Vector3 direction = ReadMoveDirection();
         motor.Animate(direction, Time.deltaTime);
         motor.Move(direction, Time.deltaTime);
     }
+
+    internal Vector3 ReadMoveDirection() => externalDirection ?? ReadKeyboard();
 
     Vector3 ReadKeyboard()
     {
@@ -40,8 +42,8 @@ public class PlayerMovement : MonoBehaviour
             if (keyboard.dKey.isPressed) horizontal += 1f;
             if (keyboard.aKey.isPressed) horizontal -= 1f;
         }
-        Vector3 forward = Vector3.ProjectOnPlane(cameraTransform.forward, Vector3.up).normalized;
-        Vector3 right = Vector3.ProjectOnPlane(cameraTransform.right, Vector3.up).normalized;
+        Vector3 forward = cameraTransform != null ? Vector3.ProjectOnPlane(cameraTransform.forward, Vector3.up).normalized : Vector3.forward;
+        Vector3 right = cameraTransform != null ? Vector3.ProjectOnPlane(cameraTransform.right, Vector3.up).normalized : Vector3.right;
         return (forward * vertical + right * horizontal).normalized;
     }
 }

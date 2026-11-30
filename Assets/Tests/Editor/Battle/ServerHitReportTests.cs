@@ -138,6 +138,27 @@ public class ServerHitReportTests
     }
 
     [Test]
+    public void Blink_ConsumesProtectedWeaponHitAndLetsExistingStatusTickContinue()
+    {
+        var target = new DuelCombatState(1, 100f);
+        var hit = WeaponHit(target);
+        hit.TargetBlinkInvulnerable = true;
+        Assert.That(ServerHitReport.TryApply(in hit, out _), Is.EqualTo(HitReportDecision.BlinkInvulnerable));
+        Assert.That(target.Health, Is.EqualTo(100f));
+
+        var tick = StatusTick(target);
+        tick.TargetBlinkInvulnerable = true;
+        Assert.That(ServerHitReport.TryApply(in tick, out _), Is.EqualTo(HitReportDecision.Accepted));
+        Assert.That(target.Health, Is.EqualTo(94f));
+
+        hit.TargetBlinkInvulnerable = false;
+        Assert.That(ServerHitReport.TryApply(in hit, out _), Is.EqualTo(HitReportDecision.DuplicateHit));
+        hit.HitIndex++;
+        Assert.That(ServerHitReport.TryApply(in hit, out _), Is.EqualTo(HitReportDecision.Accepted));
+        Assert.That(target.Health, Is.EqualTo(84f));
+    }
+
+    [Test]
     public void StatusTick_IgnoresAttackerCombatAndMatch_RejectsRoundEndedDuplicatesAndDefeated()
     {
         var target = new DuelCombatState(1, 10f);

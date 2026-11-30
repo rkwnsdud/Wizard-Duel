@@ -36,6 +36,16 @@ public sealed class PlayerMotor : MonoBehaviour
 
     public void ResetFall() => fall = 0f;
 
+    internal void Teleport(Vector3 position)
+    {
+        bool wasEnabled = controller != null && controller.enabled;
+        if (wasEnabled) controller.enabled = false;
+        transform.position = position;
+        if (wasEnabled) controller.enabled = true;
+        Physics.SyncTransforms();
+        ResetFall();
+    }
+
     // 사람은 수평·중력 순서의 두 sweep, 봇은 합친 한 sweep을 써 온 충돌 동작을 유지한다.
     public void Move(Vector3 direction, float deltaTime, bool combinedGravity = false)
     {

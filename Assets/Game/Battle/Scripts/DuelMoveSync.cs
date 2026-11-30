@@ -9,6 +9,8 @@ public struct DuelMoveState : INetworkSerializable
     // 수평 속도(x, z). 받는 쪽이 다음 상태가 올 때까지 이어 그리는 데 쓴다.
     public Vector2 Velocity;
     public float Yaw;
+    // 맞는 순간이동을 받은 뒤에만 이 구간의 일반 이동을 재생한다.
+    public uint Segment;
 
     public bool IsFinite => IsFiniteValue(Time) && IsFiniteValue(Position.x) && IsFiniteValue(Position.y) &&
         IsFiniteValue(Position.z);
@@ -19,6 +21,7 @@ public struct DuelMoveState : INetworkSerializable
     {
         serializer.SerializeValue(ref Time);
         serializer.SerializeValue(ref Position);
+        serializer.SerializeValue(ref Segment);
         // 속도는 mm/s, 방향은 360/65536도 단위로 줄여 보낸다.
         short velocityX = 0, velocityZ = 0;
         ushort yaw = 0;
@@ -68,6 +71,8 @@ public sealed class DuelMoveSync : NetworkBehaviour
 
     MovePlayback playback;
     PlayerMotor motor;
+    PlayerBlink blink;
+    uint segment;
     // 소유자: 마지막으로 보낸 상태와 직전 프레임의 자리.
     DuelMoveState sent;
     bool hasSent;
@@ -76,7 +81,11 @@ public sealed class DuelMoveSync : NetworkBehaviour
     // 서버: 마지막으로 넘긴 상태의 시각. 순서가 뒤바뀐 패킷을 버린다.
     double relayedTime = double.NegativeInfinity;
 
-    void Awake() => motor = GetComponent<PlayerMotor>();
+    void Awake()
+    {
+        motor = GetComponent<PlayerMotor>();
+        blink = GetComponent<PlayerBlink>();
+    }
 
     public override void OnNetworkSpawn()
     {
@@ -84,6 +93,7 @@ public sealed class DuelMoveSync : NetworkBehaviour
         playback.Reset(transform.position, transform.eulerAngles.y);
         previousPosition = transform.position;
         hasSent = false;
+        segment = 0;
         resendsLeft = 0;
         relayedTime = double.NegativeInfinity;
         // 전용 서버는 그릴 것이 없다. 받은 상태는 RPC에서 바로 넘기고 Transform에 넣는다.
@@ -116,13 +126,14 @@ public sealed class DuelMoveSync : NetworkBehaviour
         Vector3 moved = position - previousPosition;
         previousPosition = position;
         // 호스트 혼자 하는 판(AI 대전, 오프라인 테스트)에는 받을 클라이언트가 없다.
-        if (!HasAudience()) return;
+        if ((blink != null && blink.Pending) || !HasAudience()) return;
 
         // 한 프레임에 1m 넘게 옮겨졌으면 걸은 것이 아니라 자리를 옮긴 것이다. 그 속도로 이어 그리지 않게 0으로 보낸다.
         bool walked = deltaTime > 0f && moved.sqrMagnitude < 1f;
         var state = new DuelMoveState
         {
             Time = now,
+            Segment = segment,
             Position = position,
             Velocity = walked ? new Vector2(moved.x, moved.z) / deltaTime : Vector2.zero,
             Yaw = transform.eulerAngles.y
@@ -163,7 +174,7 @@ public sealed class DuelMoveSync : NetworkBehaviour
     [Rpc(SendTo.Server, Delivery = RpcDelivery.Unreliable, InvokePermission = RpcInvokePermission.Owner)]
     void SubmitRpc(DuelMoveState state)
     {
-        if (!state.IsFinite || state.Time <= relayedTime) return;
+        if (!state.IsFinite || state.Segment != segment || state.Time <= relayedTime) return;
         relayedTime = state.Time;
         // 서버에는 여러 방의 플레이어가 함께 있다. 이 플레이어를 보는 클라이언트(같은 방의 상대)에게만 넘긴다.
         Relay(state);
@@ -186,12 +197,79 @@ public sealed class DuelMoveSync : NetworkBehaviour
     [Rpc(SendTo.SpecifiedInParams, Delivery = RpcDelivery.Unreliable, InvokePermission = RpcInvokePermission.Server)]
     void ReceiveRpc(DuelMoveState state, RpcParams rpcParams)
     {
-        if (!IsOwner && state.IsFinite) Receive(state);
+        if (!IsOwner && state.IsFinite && state.Segment == segment) Receive(state);
     }
 
     void Receive(DuelMoveState state)
     {
         playback?.Push(state.Time, Time.unscaledTimeAsDouble, state.Position,
             new Vector3(state.Velocity.x, 0f, state.Velocity.y), state.Yaw);
+    }
+
+    // 신뢰 채널로 구간 경계를 먼저 알린다. 승인 전에는 소유자의 일반 이동 전송을 잠시 보류한다.
+    internal void SubmitBlink(Vector3 from, double activatedAt)
+    {
+        previousPosition = transform.position;
+        var state = new DuelMoveState
+        {
+            Segment = unchecked(segment + 1),
+            Time = Time.unscaledTimeAsDouble,
+            Position = transform.position,
+            Yaw = transform.eulerAngles.y
+        };
+        RequestBlinkRpc(state, from, activatedAt);
+    }
+
+    [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
+    void RequestBlinkRpc(DuelMoveState state, Vector3 from, double activatedAt)
+    {
+        if (blink == null) return;
+        double readyAt = 0;
+        bool accepted = state.IsFinite && state.Segment == unchecked(segment + 1) && state.Time > relayedTime &&
+            blink.TryApprove(from, state.Position, activatedAt, out readyAt);
+        if (accepted)
+        {
+            segment = state.Segment;
+            relayedTime = state.Time;
+            if (!IsOwner) ApplyBlink(state, from);
+            var observers = NetworkObject.GetObservers();
+            while (observers.MoveNext())
+            {
+                ulong client = observers.Current;
+                if (client != OwnerClientId && client != NetworkManager.ServerClientId)
+                    ReceiveBlinkRpc(state, from, RpcTarget.Single(client, RpcTargetUse.Temp));
+            }
+        }
+        if (IsOwner) ResolveBlink(accepted, state.Segment, readyAt);
+        else BlinkResultRpc(accepted, state.Segment, readyAt);
+    }
+
+    [Rpc(SendTo.Owner, InvokePermission = RpcInvokePermission.Server)]
+    void BlinkResultRpc(bool accepted, uint acceptedSegment, double readyAt) => ResolveBlink(accepted, acceptedSegment, readyAt);
+
+    void ResolveBlink(bool accepted, uint acceptedSegment, double readyAt)
+    {
+        if (!blink.Pending) return;
+        if (accepted) segment = acceptedSegment;
+        blink.ResolvePrediction(accepted, readyAt);
+        // 다음 위치를 보내기 전에 순간이동 거리만큼 속도가 크게 잡히지 않게 한다.
+        previousPosition = transform.position;
+        hasSent = false;
+    }
+
+    [Rpc(SendTo.SpecifiedInParams, InvokePermission = RpcInvokePermission.Server)]
+    void ReceiveBlinkRpc(DuelMoveState state, Vector3 from, RpcParams rpcParams)
+    {
+        if (IsOwner || state.Segment != unchecked(segment + 1)) return;
+        segment = state.Segment;
+        ApplyBlink(state, from);
+    }
+
+    void ApplyBlink(DuelMoveState state, Vector3 from)
+    {
+        playback?.Snap(state.Time, Time.unscaledTimeAsDouble, state.Position, state.Yaw);
+        motor.ApplyPose(state.Position, state.Yaw);
+        Physics.SyncTransforms();
+        if (IsClient) blink.PresentRemote(from, state.Position);
     }
 }
