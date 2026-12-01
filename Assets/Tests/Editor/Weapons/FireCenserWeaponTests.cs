@@ -132,137 +132,9 @@ public class FireCenserWeaponTests : PlayModeTestFixture
         Object.Destroy(wall);
     }
 
+    // 연출 자체(퍼지는 모양과 범위 경계)는 FireCenserAttackEffectTests가 본다. 여기서는 무기가 넘기는 값만 본다.
     [UnityTest]
-    public IEnumerator Spawn_AlignsFireFanToGroundDirection_AndRemovesEffects()
-    {
-        var directions = new[]
-        {
-            Vector3.forward,
-            Vector3.right,
-            Vector3.back,
-            Vector3.left,
-            (Vector3.forward + Vector3.right).normalized,
-            (Vector3.back + Vector3.right).normalized,
-            (Vector3.back + Vector3.left).normalized,
-            (Vector3.forward + Vector3.left).normalized,
-        };
-        var prefab = new GameObject("AttackFire test");
-        var particles = prefab.AddComponent<ParticleSystem>();
-        particles.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
-        var main = particles.main;
-        main.playOnAwake = false;
-        main.loop = false;
-        main.duration = 0.1f;
-        main.startLifetime = 0.1f;
-        main.startSpeed = 1f;
-        var effects = new List<GameObject>();
-        for (int i = 0; i < directions.Length; i++)
-        {
-            prefab.name = "AttackFire test " + i;
-            GameObject effect = FireCenserAttackEffect.Spawn(prefab, Origin, directions[i], 4f, 100f);
-            Assert.That(effect, Is.Not.Null);
-            ParticleSystem effectParticles = effect.GetComponent<ParticleSystem>();
-            Assert.That(effectParticles.isPlaying, Is.True);
-            var emitted = new ParticleSystem.Particle[2048];
-            int emittedCount = effectParticles.GetParticles(emitted);
-            Assert.That(emittedCount, Is.GreaterThan(0));
-            float minAngle = float.PositiveInfinity;
-            float maxAngle = float.NegativeInfinity;
-            float minRadius = float.PositiveInfinity;
-            float maxRadius = float.NegativeInfinity;
-            var radialBands = new HashSet<int>();
-            for (int j = 0; j < emittedCount; j++)
-            {
-                Vector3 offset = emitted[j].position - Origin;
-                Vector3 flatPosition = new Vector3(offset.x, 0f, offset.z);
-                float yaw = Vector3.SignedAngle(directions[i], flatPosition, Vector3.up);
-                minAngle = Mathf.Min(minAngle, yaw);
-                maxAngle = Mathf.Max(maxAngle, yaw);
-                Assert.That(Mathf.Abs(yaw), Is.LessThanOrEqualTo(50.01f));
-                Assert.That(emitted[j].startLifetime, Is.EqualTo(0.54f / 1.2f).Within(0.001f));
-                float radius = flatPosition.magnitude;
-                minRadius = Mathf.Min(minRadius, radius);
-                maxRadius = Mathf.Max(maxRadius, radius);
-                radialBands.Add(Mathf.RoundToInt(radius * 100f));
-                Assert.That(offset.y, Is.EqualTo(0.25f).Within(0.001f));
-            }
-            Assert.That(minAngle, Is.EqualTo(-50f).Within(0.01f));
-            Assert.That(maxAngle, Is.EqualTo(50f).Within(0.01f));
-            Assert.That(minRadius, Is.EqualTo(0.56f).Within(0.01f));
-            Assert.That(maxRadius, Is.EqualTo(4f).Within(0.01f));
-            Assert.That(radialBands.Count, Is.EqualTo(8));
-            effects.Add(effect);
-        }
-
-        prefab.name = "AttackFire zero direction test";
-        GameObject zeroDirectionEffect = FireCenserAttackEffect.Spawn(
-            prefab, Origin, Vector3.zero, 4f, 100f);
-        Assert.That(zeroDirectionEffect, Is.Not.Null);
-        effects.Add(zeroDirectionEffect);
-
-        // EnterPlayMode does not make the EditMode runner wait on WaitForSeconds.
-        float cleanupAt = Time.time + 1f;
-        float deadline = Time.realtimeSinceStartup + 5f;
-        while (Time.time < cleanupAt && Time.realtimeSinceStartup < deadline) yield return null;
-        Assert.That(Time.time, Is.GreaterThanOrEqualTo(cleanupAt), "Runtime time must elapse before checking cleanup.");
-        foreach (GameObject effect in effects)
-            Assert.That(effect == null, Is.True);
-        Object.Destroy(prefab);
-    }
-
-    [UnityTest]
-    public IEnumerator Spawn_UsesAttackRangeAndAngleWithoutChangingPrefabShape()
-    {
-        var directions = new[]
-        {
-            Vector3.forward,
-            Vector3.right,
-            Vector3.back,
-            Vector3.left,
-            (Vector3.forward + Vector3.right).normalized,
-            (Vector3.back + Vector3.right).normalized,
-            (Vector3.back + Vector3.left).normalized,
-            (Vector3.forward + Vector3.left).normalized,
-        };
-        GameObject prefabAsset = AssetDatabase.LoadAssetAtPath<GameObject>(
-            "Assets/Game/Weapons/FireCenser/Art/Effects/AttackFire.prefab");
-        Assert.That(prefabAsset, Is.Not.Null);
-        float prefabRadius = prefabAsset.GetComponent<ParticleSystem>().shape.radius;
-
-        for (int i = 0; i < directions.Length; i++)
-        {
-            GameObject effect = FireCenserAttackEffect.Spawn(
-                prefabAsset, Origin, directions[i], 4f, 100f);
-            Assert.That(effect, Is.Not.Null);
-            ParticleSystem particles = effect.GetComponent<ParticleSystem>();
-            var emitted = new ParticleSystem.Particle[2048];
-            int emittedCount = particles.GetParticles(emitted);
-            Assert.That(emittedCount, Is.GreaterThan(0));
-            float maxRadius = 0f;
-            var radialBands = new HashSet<int>();
-            for (int j = 0; j < emittedCount; j++)
-            {
-                ParticleSystem.Particle particle = emitted[j];
-                Vector3 offset = particle.position - Origin;
-                Vector3 flatPosition = new Vector3(offset.x, 0f, offset.z);
-                float yaw = Mathf.Abs(Vector3.SignedAngle(directions[i], flatPosition, Vector3.up));
-                Assert.That(yaw, Is.LessThanOrEqualTo(50.01f));
-                Assert.That(particle.startSize, Is.InRange(0.42f, 0.9f));
-                float radius = flatPosition.magnitude;
-                maxRadius = Mathf.Max(maxRadius, radius);
-                radialBands.Add(Mathf.RoundToInt(radius * 100f));
-            }
-            Assert.That(maxRadius, Is.EqualTo(4f).Within(0.01f));
-            Assert.That(radialBands.Count, Is.EqualTo(8));
-            Object.Destroy(effect);
-        }
-        Assert.That(prefabAsset.GetComponent<ParticleSystem>().shape.radius,
-            Is.EqualTo(prefabRadius).Within(0.0001f));
-        yield return null;
-    }
-
-    [UnityTest]
-    public IEnumerator Present_UsesOwnerOriginAndWeaponAttackRange()
+    public IEnumerator Present_StartsTheFanAtTheOwnerFeetWithTheWeaponRange()
     {
         GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(
             "Assets/Game/Weapons/FireCenser/Art/Effects/AttackFire.prefab");
@@ -270,36 +142,24 @@ public class FireCenserWeaponTests : PlayModeTestFixture
         typeof(FireCenserWeapon).GetField("attackEffectPrefab", BindingFlags.Instance | BindingFlags.NonPublic)
             .SetValue(weapon, prefab);
 
-        Vector3 direction = Vector3.forward;
         float[] configuredRanges = { 2.5f, 6f };
         foreach (float configuredRange in configuredRanges)
         {
             typeof(FireCenserWeapon).GetField("attackRange", BindingFlags.Instance | BindingFlags.NonPublic)
                 .SetValue(weapon, configuredRange);
             var sink = new ShotSink();
-            ((IWeapon)weapon).Fire(new AttackInfo(11, weapon.Id), direction, 0f, sink);
+            ((IWeapon)weapon).Fire(new AttackInfo(11, weapon.Id), Vector3.forward, 0f, sink);
             weapon.Present(sink.BroadcastShot);
 
             GameObject effect = GameObject.Find("AttackFire(Clone)");
             Assert.That(effect, Is.Not.Null);
             Assert.That((effect.transform.position - Origin).magnitude, Is.LessThan(0.001f));
-
-            ParticleSystem particles = effect.GetComponent<ParticleSystem>();
-            var emitted = new ParticleSystem.Particle[2048];
-            int emittedCount = particles.GetParticles(emitted);
-            Assert.That(emittedCount, Is.GreaterThan(0));
-            float maxRadius = 0f;
-            var radialBands = new HashSet<int>();
-            for (int i = 0; i < emittedCount; i++)
-            {
-                Vector3 offset = emitted[i].position - Origin;
-                float radius = new Vector2(offset.x, offset.z).magnitude;
-                maxRadius = Mathf.Max(maxRadius, radius);
-                radialBands.Add(Mathf.RoundToInt(radius * 100f));
-                Assert.That(offset.y, Is.EqualTo(0.25f).Within(0.001f));
-            }
-            Assert.That(maxRadius, Is.EqualTo(configuredRange).Within(0.01f));
-            Assert.That(radialBands.Count, Is.EqualTo(8));
+            FireCenserFlameWave wave = effect.GetComponent<FireCenserFlameWave>();
+            Assert.That(wave, Is.Not.Null);
+            Assert.That(Vector3.Distance(wave.Origin, Origin), Is.LessThan(0.001f));
+            Assert.That(wave.Range, Is.EqualTo(configuredRange).Within(0.001f));
+            Assert.That(wave.HalfAngle, Is.EqualTo(weapon.AttackAngle * 0.5f).Within(0.001f));
+            Assert.That(Vector3.Dot(wave.Direction, Vector3.forward), Is.GreaterThan(0.999f));
 
             Object.Destroy(effect);
             yield return null;

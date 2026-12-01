@@ -92,8 +92,9 @@ public sealed class FireCenserWeapon : WeaponBase, IWeapon, IWeaponReach
         }
         if (direction.sqrMagnitude < 0.0001f) direction = Vector3.forward;
         direction.Normalize();
+        // 판정처럼 벽에서 불길이 멈추게 같은 blockerMask를 넘긴다.
         FireCenserAttackEffect.Spawn(
-            attackEffectPrefab, shot.Start, direction, range, attackAngle);
+            attackEffectPrefab, shot.Start, direction, range, attackAngle, blockerMask);
         HideTelegraph();
         Debug.Log($"[Censer] Present {shot.Attack} origin={shot.Start} range={attackRange} angle={attackAngle}.");
     }
