@@ -123,7 +123,7 @@ flowchart TD
 <tr>
 <td align="center"><img src="Docs/Readme/weapons/fire-censer.png" width="56" alt=""></td>
 <td><b>화염 향로</b></td>
-<td>눈앞을 부채꼴로 휩쓰는 근접 공격</td>
+<td>눈앞을 부채꼴로 휩쓰는 근접 공격. 휘두르기 전 바닥에 뜨는 빨간 부채꼴에 몸이 닿으면 맞고, 벽 뒤는 막힘</td>
 <td>맞은 상대에게 화상과 둔화. 들고 있는 동안 이동이 빨라짐</td>
 </tr>
 </table>

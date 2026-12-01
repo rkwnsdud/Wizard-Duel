@@ -20,6 +20,8 @@ public sealed class FireCenserWeapon : WeaponBase, IWeapon, IWeaponReach
 
     public float AttackRange => attackRange;
     public float AttackAngle => attackAngle;
+    // 부채꼴을 막는 레이어. 빨간 부채꼴(CenserTelegraph)과 화염 연출도 같은 벽에서 멈춘다.
+    public int BlockerMask => blockerMask;
 
     // The fan lands the moment it is swung, out to attackRange.
     public float ReachAt(float charge) => attackRange;
@@ -92,8 +94,9 @@ public sealed class FireCenserWeapon : WeaponBase, IWeapon, IWeaponReach
         }
         if (direction.sqrMagnitude < 0.0001f) direction = Vector3.forward;
         direction.Normalize();
+        // 판정처럼 벽에서 불길이 멈추게 같은 blockerMask를 넘긴다.
         FireCenserAttackEffect.Spawn(
-            attackEffectPrefab, shot.Start, direction, range, attackAngle);
+            attackEffectPrefab, shot.Start, direction, range, attackAngle, blockerMask);
         HideTelegraph();
         Debug.Log($"[Censer] Present {shot.Attack} origin={shot.Start} range={attackRange} angle={attackAngle}.");
     }
@@ -108,26 +111,77 @@ public sealed class FireCenserWeapon : WeaponBase, IWeapon, IWeaponReach
         Vector3 sphereCenter = ownerPos + Vector3.up * 1f;
         float sphereRadius = attackRange + 2f;
         PlayerHealth owner = GetComponentInParent<PlayerHealth>();
-        float halfAngle = attackAngle * 0.5f;
         foreach (Collider hit in Physics.OverlapSphere(sphereCenter, sphereRadius, LayerMask.GetMask("Hitbox"), QueryTriggerInteraction.Collide))
         {
             PlayerHealth candidate = hit.GetComponentInParent<PlayerHealth>();
             if (candidate == null || candidate == owner || candidate.IsDead) continue;
             if (victims.Contains(candidate)) continue;
-            // Aim is measured from the victim's root so child collider offsets
-            // (crouching dummies, low hitboxes) cannot tilt the fan out of range.
-            Transform targetRoot = candidate.transform;
-            DuelPlayer victimPlayer = candidate.GetComponentInParent<DuelPlayer>();
-            if (victimPlayer != null) targetRoot = victimPlayer.transform;
-            Vector3 toTarget = targetRoot.position - ownerPos;
-            toTarget.y = 0f;
-            if (toTarget.sqrMagnitude > attackRange * attackRange) continue;
-            if (toTarget.sqrMagnitude < 0.0001f) { victims.Add(candidate); continue; }
-            if (Vector3.Angle(direction, toTarget.normalized) > halfAngle) continue;
+            if (!FanTouches(ownerPos, direction, candidate)) continue;
             if (!HasFanLineOfSight(ownerPos, candidate)) continue;
             victims.Add(candidate);
         }
         return victims;
+    }
+
+    // 상대의 피격 범위(Hitbox 레이어 콜라이더)가 부채꼴에 조금이라도 걸치면 맞는다.
+    // 빨간 부채꼴에 몸이 닿으면 맞는다는 것과 같다. 발밑 중심만 보면 몸이 반쯤 걸쳐도 빗나갔다.
+    bool FanTouches(Vector3 origin, Vector3 direction, PlayerHealth target)
+    {
+        int hitboxLayer = LayerMask.NameToLayer("Hitbox");
+        foreach (Collider collider in target.GetComponentsInChildren<Collider>())
+        {
+            if (collider == null || !collider.enabled || collider.gameObject.layer != hitboxLayer) continue;
+            if (FanTouchesCircle(origin, direction, attackRange, attackAngle * 0.5f,
+                    collider.bounds.center, FootprintRadius(collider)))
+                return true;
+        }
+        return false;
+    }
+
+    // 콜라이더를 바닥에 투영한 원의 반지름. 플레이어 피격 범위는 세로 캡슐이라 캡슐 반지름이다.
+    static float FootprintRadius(Collider collider)
+    {
+        Vector3 scale = collider.transform.lossyScale;
+        float horizontal = Mathf.Max(Mathf.Abs(scale.x), Mathf.Abs(scale.z));
+        switch (collider)
+        {
+            case CapsuleCollider capsule when capsule.direction == 1:
+                return capsule.radius * horizontal;
+            case SphereCollider sphere:
+                return sphere.radius * Mathf.Max(horizontal, Mathf.Abs(scale.y));
+            default:
+                // 상자 등은 안쪽에 들어가는 원으로 본다. 판정이 실제보다 넓어지지 않게 작은 쪽을 쓴다.
+                Bounds bounds = collider.bounds;
+                return Mathf.Min(bounds.extents.x, bounds.extents.z);
+        }
+    }
+
+    // 수평면에서 원(center, radius)이 부채꼴(origin, direction, range, halfAngle도)과 겹치는지.
+    public static bool FanTouchesCircle(Vector3 origin, Vector3 direction, float range, float halfAngle,
+        Vector3 center, float radius)
+    {
+        var offset = new Vector2(center.x - origin.x, center.z - origin.z);
+        var forward = new Vector2(direction.x, direction.z);
+        if (forward.sqrMagnitude < 0.0001f) return false;
+        forward.Normalize();
+        float distance = offset.magnitude;
+        if (distance > range + radius) return false;
+        // 원이 공격자 발밑을 덮는다.
+        if (distance <= radius) return true;
+        if (range <= 0f) return false;
+        // 원 중심이 부채꼴 각도 안이면 중심 쪽으로 radius만큼 들어온 점이 부채꼴 안에 있다.
+        if (Vector2.Angle(forward, offset) <= halfAngle) return true;
+        // 중심이 각도 밖이면 양쪽 가장자리 선분 중 하나에 radius 안으로 닿아야 한다.
+        for (int side = -1; side <= 1; side += 2)
+        {
+            float yaw = side * halfAngle * Mathf.Deg2Rad;
+            var edge = new Vector2(
+                forward.x * Mathf.Cos(yaw) - forward.y * Mathf.Sin(yaw),
+                forward.x * Mathf.Sin(yaw) + forward.y * Mathf.Cos(yaw)) * range;
+            float t = Mathf.Clamp01(Vector2.Dot(offset, edge) / edge.sqrMagnitude);
+            if ((offset - edge * t).magnitude <= radius) return true;
+        }
+        return false;
     }
 
     // A fan is an area attack: sample several points on each target's colliders
