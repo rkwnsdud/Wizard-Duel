@@ -11,7 +11,9 @@ public class ExplosionMagicWeaponTests : PlayModeTestFixture
 {
     static readonly Vector3 Origin = new Vector3(21000f, 1f, 21000f);
     const int WallLayer = 9;
-    static readonly LayerMask TargetMask = (1 << 0) | (1 << 3);
+    // 프리팹(ExplosionMagicBook.prefab)과 같은 마스크. 플레이어 피격 범위는 Hitbox 레이어 트리거다(#137).
+    static LayerMask TargetMask => LayerMask.GetMask("Hitbox");
+    static LayerMask HitMask => (1 << 0) | (1 << 3) | LayerMask.GetMask("Hitbox") | (1 << 9) | (1 << 10);
     static readonly LayerMask BlockerMask = (1 << 9) | (1 << 10);
 
     GameObject root;
@@ -58,6 +60,10 @@ public class ExplosionMagicWeaponTests : PlayModeTestFixture
         firePoint = point.transform;
         typeof(ExplosionMagicWeapon).GetField("firePoint", BindingFlags.Instance | BindingFlags.NonPublic)
             .SetValue(weapon, firePoint);
+        typeof(ExplosionMagicWeapon).GetField("hitMask", BindingFlags.Instance | BindingFlags.NonPublic)
+            .SetValue(weapon, HitMask);
+        typeof(ExplosionMagicWeapon).GetField("targetMask", BindingFlags.Instance | BindingFlags.NonPublic)
+            .SetValue(weapon, TargetMask);
         root.SetActive(true);
         yield break;
     }
@@ -66,7 +72,10 @@ public class ExplosionMagicWeaponTests : PlayModeTestFixture
     {
         var target = new GameObject("Explosion magic test target");
         target.transform.position = Origin + offset;
-        target.AddComponent<BoxCollider>();
+        var hitbox = new GameObject("Hitbox");
+        hitbox.transform.SetParent(target.transform, false);
+        hitbox.layer = LayerMask.NameToLayer("Hitbox");
+        hitbox.AddComponent<BoxCollider>().isTrigger = true;
         return target.AddComponent<PlayerHealth>();
     }
 

@@ -63,7 +63,8 @@ public class BushFieldTests
     public void RemoveCell_RemovesConcealmentAndRelabelsSplitBushGroups()
     {
         Transform root = NewObject("Map").transform;
-        var field = new BushField(new[] { "#####", "#***#", "#####" }, root, 1f);
+        string[] layout = { "#####", "#***#", "#####" };
+        var field = new BushField(layout, root, 1f);
         BushBlock left = NewObject("Bush left").AddComponent<BushBlock>();
         BushBlock center = NewObject("Bush center").AddComponent<BushBlock>();
         BushBlock right = NewObject("Bush right").AddComponent<BushBlock>();
@@ -73,10 +74,10 @@ public class BushFieldTests
 
         Assert.That(field.RemoveCell(2, 1), Is.True);
 
-        Assert.That(field.BushAt(Cell(root, 2, 1)), Is.EqualTo(-1));
+        Assert.That(field.BushAt(Cell(root, layout, 2, 1)), Is.EqualTo(-1));
         Assert.That(field.Count, Is.EqualTo(2));
-        int leftId = field.BushAt(Cell(root, 1, 1));
-        int rightId = field.BushAt(Cell(root, 3, 1));
+        int leftId = field.BushAt(Cell(root, layout, 1, 1));
+        int rightId = field.BushAt(Cell(root, layout, 3, 1));
         Assert.That(leftId, Is.GreaterThanOrEqualTo(0));
         Assert.That(rightId, Is.GreaterThanOrEqualTo(0).And.Not.EqualTo(leftId));
         Assert.That(field.BlocksOf(leftId), Is.EqualTo(new[] { left }));
@@ -267,7 +268,10 @@ public class BushFieldTests
         for (int i = 0; i < items.Length; i++) array.GetArrayElementAtIndex(i).objectReferenceValue = items[i];
     }
 
-    static Vector3 Cell(Transform root, int x, int z) =>
-        root.TransformPoint(new Vector3(x - (Layout[z].Length - 1) * 0.5f, 0f, (Layout.Length - 1) * 0.5f - z));
+    static Vector3 Cell(Transform root, int x, int z) => Cell(root, Layout, x, z);
+
+    // 칸 중심은 그 필드를 만든 레이아웃의 크기로 정해진다. 공용 Layout이 아닌 레이아웃을 쓰는 테스트는 이것을 부른다.
+    static Vector3 Cell(Transform root, string[] layout, int x, int z) =>
+        root.TransformPoint(new Vector3(x - (layout[z].Length - 1) * 0.5f, 0f, (layout.Length - 1) * 0.5f - z));
 }
 #endif

@@ -29,12 +29,17 @@ public class LightOrbProjectileTests : PlayModeTestFixture
         }
     }
 
+    // 실제 플레이어처럼 이동용 CharacterController는 루트에, 무기가 보는 피격 범위는 Hitbox 레이어 자식 트리거로 둔다(#137).
     static PlayerHealth Player(float x, int layer = 0)
     {
         var root = new GameObject("Light orb test player");
         root.layer = layer;
         root.transform.position = Origin + Vector3.right * x;
         root.AddComponent<CharacterController>();
+        var hitbox = new GameObject("Hitbox");
+        hitbox.transform.SetParent(root.transform, false);
+        hitbox.layer = LayerMask.NameToLayer("Hitbox");
+        hitbox.AddComponent<BoxCollider>().isTrigger = true;
         return root.AddComponent<PlayerHealth>();
     }
 

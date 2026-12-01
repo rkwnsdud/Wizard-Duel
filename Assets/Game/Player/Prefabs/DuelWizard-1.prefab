@@ -1329,14 +1329,12 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PlayerBushVisibility
   healthBar: {fileID: 2704547680010085459}
   fadedMaterials:
-  - source: {fileID: -3981065676529349206, guid: 6ee0700d5919de14c9c416b6b6db65b7, type: 3}
-    faded: {fileID: 2100000, guid: c3d8c138a3f9ebb4b83810f634c4067d, type: 2}
+  - source: {fileID: 2100000, guid: e15d62164f52c494daa9b2387939b84f, type: 2}
+    faded: {fileID: 2100000, guid: 43f8ee480355d7c42939b09f7503795d, type: 2}
   - source: {fileID: 2100000, guid: 0bdfadc34a2aea74e9a41948ea14ff7d, type: 2}
     faded: {fileID: 2100000, guid: c67ac1f393949be429fb1af472aaa0ab, type: 2}
   - source: {fileID: 2100000, guid: 6e43de37d5f8346409feff39c7a7debf, type: 2}
     faded: {fileID: 2100000, guid: 25aeaf5f062017e4f83cd4f69843654b, type: 2}
-  - source: {fileID: 2100000, guid: e15d62164f52c494daa9b2387939b84f, type: 2}
-    faded: {fileID: 2100000, guid: 43f8ee480355d7c42939b09f7503795d, type: 2}
   - source: {fileID: 2100000, guid: 2decdcb5855addc48be94d3d3c9c7509, type: 2}
     faded: {fileID: 2100000, guid: 80f4bf7277ccbaf4b9daea1ed79d7544, type: 2}
   - source: {fileID: 2100000, guid: c7130a83aa89bdf4eaa8cc57880bdbfa, type: 2}
@@ -1355,6 +1353,10 @@ MonoBehaviour:
     faded: {fileID: 2100000, guid: 1384bfc74f172774da63d8a734a39de8, type: 2}
   - source: {fileID: 2100000, guid: edc50482c79ce464caa6656f6b67e183, type: 2}
     faded: {fileID: 2100000, guid: 45cb6eb4138faea40960c26a9b85d18c, type: 2}
+  - source: {fileID: 2100000, guid: dc2a54819bb0ca14da7c1870ab0d7987, type: 2}
+    faded: {fileID: 2100000, guid: 98aaf1f6a96bb834c970a12f26185a9d, type: 2}
+  - source: {fileID: -3981065676529349206, guid: 6ee0700d5919de14c9c416b6b6db65b7, type: 3}
+    faded: {fileID: 2100000, guid: c3d8c138a3f9ebb4b83810f634c4067d, type: 2}
 --- !u!114 &8540113351749205174
 MonoBehaviour:
   m_ObjectHideFlags: 0
