@@ -1,0 +1,6 @@
+WallBreak.wav is an original sound synthesized for Wizard Duel from seeded noise and sine waves
+(Docs/WallBreakAudio/generate_wall_break.py).
+No third-party recordings, samples, sound libraries or AI audio services were used.
+Format: 48 kHz, mono, 16-bit PCM, 1.15 seconds.
+
+License: Zero-Clause BSD (SPDX: 0BSD).

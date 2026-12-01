@@ -69,7 +69,7 @@ Wizard-Duel에서 일하는 에이전트를 위한 작업 안내입니다. 게�
 | `WizardDuel.MapGeneration` | `Assets/Map/Generation/` | 없음 |
 | `WizardDuel.Audio`, `WizardDuel.Effects` | `Assets/Audio/Scripts/`, `Assets/Effects/` | 없음 |
 | `WizardDuel.Input` | `Assets/Input/` | Input System |
-| `WizardDuel.Map` | `Assets/Map/Scripts/` | MapGeneration, Netcode |
+| `WizardDuel.Map` | `Assets/Map/Scripts/` | MapGeneration, Audio, Netcode |
 | `WizardDuel.Game` | `Assets/Game/` 전체 | 위 모듈 전부 + Netcode·Transport·TMP·UGUI·URP |
 | 에디터 전용 | `Assets/Editor/`(`WizardDuel.Editor`), `Assets/Audio/Editor/`, `Assets/Map/Editor/`, `Assets/Game/{Main,Player,Weapons/LightOrb}/Editor/` | 각자 필요한 것 |
 | 테스트 | `Assets/Tests/Editor/`(`WizardDuel.EditorTests`), `Assets/Tests/Editor/MapGeneration/`, `Assets/Tests/Runtime/`(`WizardDuel.RuntimeTests`) | `WizardDuel.EditorTests`는 `autoReferenced: false` |

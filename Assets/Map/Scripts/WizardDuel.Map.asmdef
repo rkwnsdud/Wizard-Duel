@@ -2,6 +2,7 @@
     "name": "WizardDuel.Map",
     "references": [
         "WizardDuel.MapGeneration",
+        "WizardDuel.Audio",
         "Unity.Netcode.Runtime"
     ]
 }

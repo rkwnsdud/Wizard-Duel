@@ -301,7 +301,8 @@ sequenceDiagram
 Wizard-Duel/
 ├─ Assets/
 │  ├─ Audio/                  효과음 라이브러리(Resources/SfxLibrary), 클립, 재생 스크립트, SfxPanel (WizardDuel.Audio)
-│  │  └─ Clips/Movement/      점멸 등 이동 효과음
+│  │  ├─ Clips/Movement/      점멸 등 이동 효과음
+│  │  └─ Clips/Environment/   벽 부서짐 등 맵 환경 효과음
 │  ├─ Effects/                재사용 가능한 독립 이펙트(Lightning) (WizardDuel.Effects)
 │  ├─ Game/                   서로 참조하는 핵심 게임플레이(WizardDuel.Game 단일 게임 어셈블리 경계)
 │  │  ├─ Common/              카메라 추적 등 기능 공통 코드
@@ -416,7 +417,7 @@ Magic effects pack
 <td align="center"><b>효과음</b></td>
 <td>
 Pixabay 음원과 직접 합성한 소리<br>
-출처와 라이선스: <a href="Docs/BasicWand/ArcaneBolt_Fire_License.md">기본 완드 발사음</a> · <a href="Assets/Audio/Clips/Inventory/LICENSE.txt">무기 줍기</a> · <a href="Assets/Audio/Clips/Notifications/LICENSE.txt">무기 등장 알림</a>
+출처와 라이선스: <a href="Docs/BasicWand/ArcaneBolt_Fire_License.md">기본 완드 발사음</a> · <a href="Assets/Audio/Clips/Inventory/LICENSE.txt">무기 줍기</a> · <a href="Assets/Audio/Clips/Notifications/LICENSE.txt">무기 등장 알림</a> · <a href="Assets/Audio/Clips/Environment/LICENSE.txt">벽 부서짐</a>
 </td>
 </tr>
 </table>

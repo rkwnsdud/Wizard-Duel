@@ -15,4 +15,5 @@ public enum SfxId
     [InspectorName("무기 교체")] WeaponSwap = 8,
     [InspectorName("무기 등장 알림")] WeaponSpawnChime = 9,
     [InspectorName("블링크 이동")] Blink = 10,
+    [InspectorName("벽 부서짐")] WallBreak = 11,
 }
