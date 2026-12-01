@@ -71,7 +71,21 @@ public class CenserFanGeometryTests
         CenserTelegraph.Fill(mesh, fan);
 
         Vector3[] vertices = mesh.vertices;
-        Assert.That(vertices.Length, Is.EqualTo(fan.Samples.Length + 1));
+        Assert.That(vertices.Length, Is.EqualTo((fan.Samples.Length - 1) * 2 + 1));
+
+        // 바깥 가장자리는 어느 각도에서도 화염 연출이 닿는 거리(At)를 넘지 않는다. 벽 모서리 구간도 포함한다.
+        int[] triangles = mesh.triangles;
+        for (int i = 0; i < triangles.Length; i += 3)
+        {
+            Vector3 a = vertices[triangles[i + 1]], b = vertices[triangles[i + 2]];
+            for (int step = 1; step < 10; step++)
+            {
+                Vector3 point = Vector3.Lerp(a, b, step / 10f);
+                float yaw = Vector3.SignedAngle(Vector3.forward, point, Vector3.up);
+                Assert.That(point.magnitude, Is.LessThanOrEqualTo(fan.At(yaw) + 0.001f), $"yaw={yaw}");
+            }
+        }
+
         float front = 0f, sides = 0f;
         for (int i = 1; i < vertices.Length; i++)
         {

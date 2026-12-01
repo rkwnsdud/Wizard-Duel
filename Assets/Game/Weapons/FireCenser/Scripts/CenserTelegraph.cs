@@ -108,24 +108,29 @@ public sealed class CenserTelegraph : MonoBehaviour
             mesh.Clear();
             return;
         }
-        var vertices = new Vector3[count + 1];
-        var uv = new Vector2[count + 1];
-        var triangles = new int[(count - 1) * 3];
+        // 구간(이웃한 두 표본 사이)마다 FireCenserFanReach.At처럼 짧은 쪽 거리를 쓴다.
+        // 두 거리를 직선으로 이으면 벽 모서리에서 빨간 면이 벽 너머로 삐져나온다.
+        int segments = count - 1;
+        var vertices = new Vector3[segments * 2 + 1];
+        var uv = new Vector2[vertices.Length];
+        var triangles = new int[segments * 3];
         float range = Mathf.Max(fan.Range, 0.0001f);
         vertices[0] = Vector3.zero;
         uv[0] = new Vector2(0.5f, 0.5f);
-        for (int i = 0; i < count; i++)
+        for (int i = 0; i < segments; i++)
         {
-            float yaw = Mathf.Lerp(-fan.HalfAngle, fan.HalfAngle, (float)i / (count - 1));
-            Vector3 edge = Quaternion.Euler(0f, yaw, 0f) * Vector3.forward * reach[i];
-            vertices[i + 1] = edge;
-            uv[i + 1] = new Vector2(0.5f + edge.x / (range * 2f), 0.5f + edge.z / (range * 2f));
-        }
-        for (int i = 0; i < count - 1; i++)
-        {
+            float distance = Mathf.Min(reach[i], reach[i + 1]);
+            for (int end = 0; end < 2; end++)
+            {
+                float yaw = Mathf.Lerp(-fan.HalfAngle, fan.HalfAngle, (float)(i + end) / segments);
+                Vector3 edge = Quaternion.Euler(0f, yaw, 0f) * Vector3.forward * distance;
+                int vertex = i * 2 + 1 + end;
+                vertices[vertex] = edge;
+                uv[vertex] = new Vector2(0.5f + edge.x / (range * 2f), 0.5f + edge.z / (range * 2f));
+            }
             triangles[i * 3] = 0;
-            triangles[i * 3 + 1] = i + 1;
-            triangles[i * 3 + 2] = i + 2;
+            triangles[i * 3 + 1] = i * 2 + 1;
+            triangles[i * 3 + 2] = i * 2 + 2;
         }
         mesh.Clear();
         mesh.vertices = vertices;
