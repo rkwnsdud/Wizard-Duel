@@ -32,6 +32,20 @@ public sealed class DuelMatch
     internal readonly List<DuelPlayer> Duelists = new List<DuelPlayer>();
     internal Coroutine Combat;
     internal Action<int> PlayerDefeated;
+
+    // 이 판에서 이미 타거나 부서진 칸. 전용 서버는 맵 오브젝트를 지운 뒤라서 지형 파괴를 레이아웃과 이 목록으로만 판정한다.
+    readonly HashSet<Vector2Int> destroyedCells = new HashSet<Vector2Int>();
+
+    // 서버가 지형 파괴 보고를 받을지 정한다. 태우기는 부시 칸, 부수기는 파괴 가능한 벽 칸이고 아직 남아 있을 때만 true다.
+    // x는 열, z는 레이아웃의 행(MapLayout의 y)이며 맵 블록의 SetCell 좌표와 같다.
+    public bool TryDestroyEnvironment(int x, int z, bool burning)
+    {
+        if (Layout == null || x < 0 || z < 0 || x >= Layout.Width || z >= Layout.Height) return false;
+        bool matches = burning
+            ? Layout[x, z] == MapCell.Bush
+            : Layout[x, z] == MapCell.Wall && Layout.IsDestructibleWall(x, z);
+        return matches && destroyedCells.Add(new Vector2Int(x, z));
+    }
 }
 
 // Main의 전투 맵과 플레이어. 서버와 두 클라이언트가 방에 저장된 설정으로 같은 자리에 맵을 만들고 지문을 비교한다.

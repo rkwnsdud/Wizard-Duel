@@ -227,23 +227,37 @@ public sealed class DuelPlayer : NetworkBehaviour, IAttackAuthority, IShotSink, 
             ? effect == WeaponEnvironmentEffect.BurnBushes
             : effect == WeaponEnvironmentEffect.BreakDestructibleWalls;
         if (!validWeapon) return;
+        // 전용 서버는 판을 준비한 뒤 맵 오브젝트를 지우므로, 경기가 있으면 경기의 레이아웃으로 판정한다.
+        // 로컬 호스트(AI 대전)는 서버이자 화면이라 받은 뒤 자기 맵에도 바로 반영한다. 경기가 없으면 깔린 맵으로 판정한다.
+        bool applied;
+        if (Match != null)
+        {
+            applied = Match.TryDestroyEnvironment(cellX, cellZ, burning);
+            if (applied && IsClient) ApplyEnvironmentDestruction(cellX, cellZ, burning);
+        }
+        else applied = ApplyEnvironmentDestruction(cellX, cellZ, burning);
+        if (!applied)
+        {
+            Debug.Log($"[Combat] Environment dropped slot={Slot} id={attackId} weapon={weaponId} cell=({cellX},{cellZ}) burning={burning}");
+            return;
+        }
+        Debug.Log($"[Combat] Environment slot={Slot} id={attackId} weapon={weaponId} cell=({cellX},{cellZ}) burning={burning}");
+        EnvironmentDestroyedRpc(cellX, cellZ, burning);
+    }
+
+    static bool ApplyEnvironmentDestruction(int cellX, int cellZ, bool burning)
+    {
         DuelArena arena = FindFirstObjectByType<DuelArena>();
-        bool applied = arena != null
+        return arena != null
             ? arena.ApplyEnvironmentDestruction(cellX, cellZ, burning)
             : EnvironmentDestruction.Apply(cellX, cellZ, burning);
-        if (!applied) return;
-        EnvironmentDestroyedRpc(cellX, cellZ, burning);
     }
 
     [Rpc(SendTo.ClientsAndHost)]
     void EnvironmentDestroyedRpc(int cellX, int cellZ, bool burning)
     {
-        if (!IsServer)
-        {
-            DuelArena arena = FindFirstObjectByType<DuelArena>();
-            if (arena != null) arena.ApplyEnvironmentDestruction(cellX, cellZ, burning);
-            else EnvironmentDestruction.Apply(cellX, cellZ, burning);
-        }
+        // 서버는 보고를 받을 때 이미 반영했다(로컬 호스트) 또는 그릴 맵이 없다(전용 서버).
+        if (!IsServer) ApplyEnvironmentDestruction(cellX, cellZ, burning);
     }
 
     [Rpc(SendTo.NotOwner, InvokePermission = RpcInvokePermission.Owner)]
