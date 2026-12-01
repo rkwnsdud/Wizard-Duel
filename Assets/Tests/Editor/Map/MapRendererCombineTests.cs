@@ -192,12 +192,29 @@ public class MapRendererCombineTests
             Assert.That(bushMaterials.Contains(chunk.sharedMaterial), Is.False, chunk.name);
     }
 
+    // 파괴 가능한 벽은 부서질 때 블록과 함께 사라져야 하므로 합치지 않고 자기 렌더러를 그대로 가진다.
+    [Test]
+    public void Combining_LeavesDestructibleWallRenderersOnTheirBlocks()
+    {
+        List<Renderer> before = DestructibleWallRenderers(plain);
+        List<Renderer> walls = DestructibleWallRenderers(combined);
+
+        Assert.That(before.Count, Is.GreaterThan(0), "This seed has destructible walls.");
+        Assert.That(walls.Count, Is.EqualTo(before.Count));
+        foreach (Renderer wall in walls)
+        {
+            Assert.That(wall.enabled, Is.True);
+            Assert.That(IsCombined(wall), Is.False, wall.name);
+        }
+    }
+
     [Test]
     public void Combining_LeavesOnlyCollidersOnFloorAndWallBlocks()
     {
         foreach (IBlock block in combined.Blocks)
         {
-            if (block is BushBlock || combined.SpawnPoints.Any(spawn => spawn.IsChildOf(block.Transform))) continue;
+            if (block is BushBlock || IsDestructibleWall(block.Transform) ||
+                combined.SpawnPoints.Any(spawn => spawn.IsChildOf(block.Transform))) continue;
             Assert.That(block.Transform.GetComponentsInChildren<Renderer>(true), Is.Empty, block.Transform.name);
             Assert.That(block.Transform.GetComponentsInChildren<Collider>(true), Has.Length.EqualTo(1), block.Transform.name);
             Assert.That(block.Transform.gameObject.activeInHierarchy, Is.True);
@@ -367,7 +384,7 @@ public class MapRendererCombineTests
             Assert.That(Vector3.Distance(chunk.bounds.min, pair.Value.bounds.min), Is.LessThan(Tolerance), pair.Key);
             Assert.That(Vector3.Distance(chunk.bounds.max, pair.Value.bounds.max), Is.LessThan(Tolerance), pair.Key);
         }
-        // 합친 맵에 따로 남은 렌더러는 부시, 스폰 타일, 먼 바닥뿐이다.
+        // 합친 맵에 따로 남은 렌더러는 부시, 파괴 가능한 벽, 스폰 타일, 먼 바닥뿐이다.
         foreach (MeshRenderer renderer in StaticRenderers(combinedMap))
             Assert.That(IsCombined(renderer) || IsSpawn(combinedMap, renderer), Is.True, renderer.name);
     }
@@ -479,13 +496,20 @@ public class MapRendererCombineTests
         CombinedRoots(map).SelectMany(root => root.GetComponentsInChildren<MeshFilter>(true))
             .Select(filter => filter.sharedMesh).ToArray();
 
-    // 부시와 먼 바닥(FarGround)을 뺀, 합치기 대상과 스폰 타일의 렌더러.
+    // 부시, 파괴 가능한 벽, 먼 바닥(FarGround)을 뺀, 합치기 대상과 스폰 타일의 렌더러.
     static IEnumerable<MeshRenderer> StaticRenderers(ProceduralMap map) =>
         map.GetComponentsInChildren<MeshRenderer>(true).Where(renderer =>
-            renderer.GetComponentInParent<BushBlock>() == null && !renderer.name.StartsWith("FarGround"));
+            renderer.GetComponentInParent<BushBlock>() == null && !IsDestructibleWall(renderer.transform) &&
+            !renderer.name.StartsWith("FarGround"));
 
     static List<Renderer> BushRenderers(ProceduralMap map) =>
         map.Blocks.OfType<BushBlock>().SelectMany(bush => bush.GetComponentsInChildren<Renderer>(true)).ToList();
+
+    static bool IsDestructibleWall(Transform transform) => transform.GetComponentInParent<DestructibleWallBlock>(true) != null;
+
+    static List<Renderer> DestructibleWallRenderers(ProceduralMap map) =>
+        map.Blocks.Where(block => IsDestructibleWall(block.Transform))
+            .SelectMany(block => block.Transform.GetComponentsInChildren<Renderer>(true)).ToList();
 
     static List<string> Colliders(ProceduralMap map)
     {

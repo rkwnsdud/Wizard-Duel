@@ -59,11 +59,15 @@ public class FireCenserWeaponTests : PlayModeTestFixture
         yield break;
     }
 
+    // 무기는 Hitbox 레이어의 트리거만 피격 범위로 본다(#137). 실제 플레이어처럼 자식 트리거를 단다.
     static PlayerHealth Target(Vector3 offset)
     {
         var target = new GameObject("Fire censer test target");
         target.transform.position = Origin + offset;
-        target.AddComponent<BoxCollider>();
+        var hitbox = new GameObject("Hitbox");
+        hitbox.transform.SetParent(target.transform, false);
+        hitbox.layer = LayerMask.NameToLayer("Hitbox");
+        hitbox.AddComponent<BoxCollider>().isTrigger = true;
         return target.AddComponent<PlayerHealth>();
     }
 

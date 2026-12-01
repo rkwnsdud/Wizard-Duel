@@ -51,7 +51,11 @@ public class BasicWandWeaponTests : PlayModeTestFixture
             BindingFlags.Instance | BindingFlags.NonPublic).GetValue(wand);
         var target = new GameObject("Default layer duel target");
         target.transform.position = muzzle.position + Vector3.right * 2f;
-        target.AddComponent<BoxCollider>();
+        // 루트는 Default 레이어 그대로 두고, 무기가 보는 피격 범위는 Hitbox 레이어 자식 트리거로 단다(#137).
+        var hitbox = new GameObject("Hitbox");
+        hitbox.transform.SetParent(target.transform, false);
+        hitbox.layer = LayerMask.NameToLayer("Hitbox");
+        hitbox.AddComponent<BoxCollider>().isTrigger = true;
         var health = target.AddComponent<PlayerHealth>();
         Physics.SyncTransforms();
         var sink = new Sink { Weapon = wand };
