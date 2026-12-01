@@ -55,9 +55,12 @@ MonoBehaviour:
   attackAnimation: {fileID: 7400000, guid: b078461af8fec2e4287b080b43eb2429, type: 2}
   attackAnimSpeed: 2
   attackCooldown: 3
-  attackDamage: 20
+  attackDamage: 15
   attackRange: 4
   attackAngle: 100
+  blockerMask:
+    serializedVersion: 2
+    m_Bits: 1536
   firePoint: {fileID: 7979936518236214338}
   attackEffectPrefab: {fileID: 8378648546881499446, guid: ae907029176e5ac49996c6daaeb14833, type: 3}
 --- !u!114 &298630033621753391
