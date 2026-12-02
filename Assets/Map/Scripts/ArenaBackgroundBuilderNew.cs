@@ -5,6 +5,8 @@ using UnityEngine;
 [DisallowMultipleComponent]
 public class ArenaBackgroundBuilderNew : MonoBehaviour
 {
+    [Tooltip("지정하면 무엇을 어떻게 채울지(프리팹 목록·회전·높이)를 그 배경에서 그대로 가져온다. 칸 수 범위(Rim/Deco Offset Cells)와 맵 연결은 각자 가진다.")]
+    [SerializeField] ArenaBackgroundBuilderNew appearanceSource;
     [SerializeField] ProceduralMap map;
     [SerializeField] Transform backgroundRoot;
     [SerializeField] GameObject farGroundPrefab;
@@ -17,7 +19,7 @@ public class ArenaBackgroundBuilderNew : MonoBehaviour
     [SerializeField] float cellSize = 1f;
     [Tooltip("맵 가장자리에서 몇 칸까지 바닥을 채울지. 바닥 타일 기준으로 세며 4~5칸을 권장한다.")]
     [SerializeField] int rimOffsetCells = 5;
-    [Tooltip("맵 가장자리에서 몇 칸까지 장식을 둘지. 바닥보다 넓게 6~7칸을 권장한다.")]
+    [Tooltip("맵 가장자리에서 몇 칸까지 장식을 둘지. 장식은 바닥이 깔린 칸 위에만 놓이므로 바닥 범위(Rim)보다 넓게 잡아도 그 밖에는 놓이지 않는다.")]
     [SerializeField] int decoOffsetCells = 7;
     [SerializeField] float farGroundY = -0.15f;
     [SerializeField] float farGroundSize = 240f;
@@ -91,6 +93,7 @@ public class ArenaBackgroundBuilderNew : MonoBehaviour
     // 자리와 종류는 칸마다 따로 굴리므로 합쳐도, 깔 범위가 달라도 같은 칸은 같다. 조각을 움직이는 미리보기 맵에서는 켜지 않는다.
     public void Rebuild(bool combineRenderers)
     {
+        CopyAppearance();
         if (map == null) map = GetComponentInParent<ProceduralMap>();
         if (map == null) map = FindSingleMap();
         if (backgroundRoot == null) backgroundRoot = transform;
@@ -131,8 +134,33 @@ public class ArenaBackgroundBuilderNew : MonoBehaviour
             float yaw = RollYaw(ref rng, placement.yawMode);
             PlaceApronAt(c, layout, yaw, prefab, hasFloor, placement);
         }
-        foreach (Vector2Int c in decoCells) PlaceDeco(c, layout, seed);
+        // 장식은 바닥이 깔린 칸 위에만 둔다. 바닥 밖에 놓으면 아무것도 받치지 않아 허공에 떠 보인다.
+        var floorCells = new HashSet<Vector2Int>(rimCells);
+        foreach (Vector2Int c in decoCells)
+            if (floorCells.Contains(c)) PlaceDeco(c, layout, seed);
         if (combining) combiner.Build(backgroundRoot);
+    }
+
+    // appearanceSource가 있으면 모양에 관한 값을 그쪽 것으로 덮는다. 직렬화된 값이 바뀌어도 되도록 매번 가져온다.
+    void CopyAppearance()
+    {
+        ArenaBackgroundBuilderNew source = appearanceSource;
+        if (source == null || source == this) return;
+        farGroundPrefab = source.farGroundPrefab;
+        floorFillVariants = source.floorFillVariants;
+        pillarVariants = source.pillarVariants;
+        torchVariants = source.torchVariants;
+        extraDecorVariants = source.extraDecorVariants;
+        apronY = source.apronY;
+        cellSize = source.cellSize;
+        farGroundY = source.farGroundY;
+        farGroundSize = source.farGroundSize;
+        floorRotation = source.floorRotation;
+        pillarRotation = source.pillarRotation;
+        torchRotation = source.torchRotation;
+        extraRotation = source.extraRotation;
+        decoGroundY = source.decoGroundY;
+        rotationOverrides = source.rotationOverrides;
     }
 
     void OnDestroy()
@@ -142,10 +170,10 @@ public class ArenaBackgroundBuilderNew : MonoBehaviour
     }
 
     // Instantiate(prefab, position, rotation, backgroundRoot)로 만든 오브젝트의 backgroundRoot 기준 행렬. 스케일은 프리팹 그대로다.
-    Matrix4x4 LocalMatrix(GameObject prefab, Vector3 position, Quaternion rotation)
+    Matrix4x4 LocalMatrix(GameObject prefab, Vector3 position, Quaternion rotation, float scale = 1f)
     {
         return Matrix4x4.TRS(backgroundRoot.InverseTransformPoint(position),
-            Quaternion.Inverse(backgroundRoot.rotation) * rotation, prefab.transform.localScale);
+            Quaternion.Inverse(backgroundRoot.rotation) * rotation, prefab.transform.localScale * scale);
     }
 
     // 칸마다 따로 만드는 난수. seed·칸 좌표·용도로만 정해져서 깔 범위가 달라도 같은 칸은 같은 값을 낸다.
@@ -229,6 +257,15 @@ public class ArenaBackgroundBuilderNew : MonoBehaviour
         StripColliders(go);
         pieces.Add(go.transform);
     }
+    // 장식이 놓일 확률의 기준값과, 맵에서 멀어질수록 얼마나 성겨지는지(칸 수 기준, 범위와 무관한 고정값).
+    const double DecoBaseChance = 0.6;
+    const float DecoFalloffCells = 9f;
+    const float DecoMinDensity = 0.3f;
+    // 장식이 덩어리로 모이게 하는 노이즈의 크기. 작을수록 잘게 뭉친다.
+    const float DecoClusterScale = 0.3f;
+    // 칸 안에서 장식이 흐트러지는 최대 거리(칸 크기 비율)와 크기 변화 폭.
+    const float DecoJitter = 0.32f;
+
     void PlaceDeco(Vector2Int c, MapLayout layout, int seed)
     {
         // 미러쌍당 장식 유무/종류/방향을 1회만 굴린다. 양쪽이 다르면 공정성이 깨진다.
@@ -236,21 +273,37 @@ public class ArenaBackgroundBuilderNew : MonoBehaviour
         // 미러 칸이 깔 범위 안에 있는지와 관계없이 대표가 정해져서, 대칭이 없는 맵에서도 같은 칸은 범위와 관계없이 같다.
         Vector2Int m = MirrorCell(c, layout);
         bool mirrored = m.y < c.y || (m.y == c.y && m.x < c.x);
-        var rng = new CellRandom(seed, mirrored ? m : c, DecoChannel);
+        Vector2Int rep = mirrored ? m : c;
+        var rng = new CellRandom(seed, rep, DecoChannel);
+        // 자연스럽게: 맵 가까이는 빽빽하고 멀수록 성기며, 노이즈로 덩어리지게 모인다.
+        // 거리는 대표 칸이 아니라 이 칸 기준이지만 맵 중심 대칭이라 두 칸이 같다. 범위가 달라도 같은 칸은 같은 값이다.
+        float distance = PlayableDistance(layout, c.x, c.y, decoOffsetCells);
+        float falloff = Mathf.Lerp(1f, DecoMinDensity, Mathf.Clamp01(distance / DecoFalloffCells));
+        float cluster = Mathf.PerlinNoise(rep.x * DecoClusterScale + 31.7f + (seed & 0xFF) * 0.37f,
+            rep.y * DecoClusterScale + 17.3f);
+        double chance = DecoBaseChance * falloff * Mathf.Lerp(0.25f, 1.6f, cluster);
         double r = rng.NextDouble();
+        double kind = rng.NextDouble();
         GameObject prefab = null;
         BackgroundRotationSettings settings = pillarRotation;
-        if (r < 0.40 && pillarVariants != null && pillarVariants.Length > 0)
+        bool hasPillar = pillarVariants != null && pillarVariants.Length > 0;
+        bool hasTorch = torchVariants != null && torchVariants.Length > 0;
+        bool hasExtra = extraDecorVariants != null && extraDecorVariants.Length > 0;
+        if (r < chance && (hasPillar || hasTorch))
         {
-            prefab = pillarVariants[rng.Next(pillarVariants.Length)];
-            settings = pillarRotation;
+            // 횃불은 드물게, 나머지는 소품(덤불·통·통나무 등).
+            if (hasTorch && (!hasPillar || kind < 0.2))
+            {
+                prefab = torchVariants[rng.Next(torchVariants.Length)];
+                settings = torchRotation;
+            }
+            else
+            {
+                prefab = pillarVariants[rng.Next(pillarVariants.Length)];
+                settings = pillarRotation;
+            }
         }
-        else if (r < 0.52 && torchVariants != null && torchVariants.Length > 0)
-        {
-            prefab = torchVariants[rng.Next(torchVariants.Length)];
-            settings = torchRotation;
-        }
-        else if (extraDecorVariants != null && extraDecorVariants.Length > 0)
+        else if (hasExtra && r < chance + 0.15)
         {
             prefab = extraDecorVariants[rng.Next(extraDecorVariants.Length)];
             settings = extraRotation;
@@ -259,23 +312,31 @@ public class ArenaBackgroundBuilderNew : MonoBehaviour
         settings = ApplyOverride(prefab, settings);
         float yaw = RollYaw(ref rng, settings.yawMode);
         if (mirrored) yaw = (yaw + 180f) % 360f;
-        SpawnDecoAt(c, layout, prefab, yaw, settings);
+        // 칸 가운데에 줄 맞춰 서 있지 않도록 흐트러뜨리고 크기를 조금씩 바꾼다. 미러 칸은 같은 값을 반대로 쓴다.
+        float jitterX = ((float)rng.NextDouble() * 2f - 1f) * DecoJitter * cellSize;
+        float jitterZ = ((float)rng.NextDouble() * 2f - 1f) * DecoJitter * cellSize;
+        float scale = 0.85f + 0.35f * (float)rng.NextDouble();
+        Vector3 offset = new Vector3(jitterX, 0f, jitterZ);
+        if (mirrored) offset = -offset;
+        SpawnDecoAt(c, layout, prefab, yaw, settings, offset, scale);
     }
-    void SpawnDecoAt(Vector2Int c, MapLayout layout, GameObject prefab, float yaw, BackgroundRotationSettings settings)
+    void SpawnDecoAt(Vector2Int c, MapLayout layout, GameObject prefab, float yaw, BackgroundRotationSettings settings,
+        Vector3 offset, float scale)
     {
-        Vector3 pos = CellToWorld(c, layout);
+        Vector3 pos = CellToWorld(c, layout) + offset;
         // 예외없이 원본 보정대로: 수동 드래그 자세(X-90 같은 축 보정 포함)를 살리고 Yaw만 곱한다.
         Quaternion rot = ResolveRotation(prefab.transform.rotation, yaw, settings);
         // 애니메이터·파티클·조명·스크립트가 없는 정적 장식은 만들지 않고 합친다. GroundSnap과 같은 계산으로 바닥에 맞춘다.
         if (combining && combiner.TryGetFirstRendererMinY(prefab,
-                backgroundRoot.localToWorldMatrix * LocalMatrix(prefab, pos, rot), out float minY))
+                backgroundRoot.localToWorldMatrix * LocalMatrix(prefab, pos, rot, scale), out float minY))
         {
             Vector3 snapped = pos;
             snapped.y += decoGroundY + settings.yOffset - minY;
             // 뒤집힌 스케일처럼 합치지 못하는 자리면 아래에서 원래대로 만든다.
-            if (combiner.Add(prefab, LocalMatrix(prefab, snapped, rot))) return;
+            if (combiner.Add(prefab, LocalMatrix(prefab, snapped, rot, scale))) return;
         }
         var go = Instantiate(prefab, pos, rot, backgroundRoot);
+        go.transform.localScale *= scale;
         go.name = "Deco_" + c.x + "_" + c.y;
         StripColliders(go);
         GroundSnap(go, decoGroundY + settings.yOffset);
@@ -327,6 +388,21 @@ public class ArenaBackgroundBuilderNew : MonoBehaviour
                 if (IsNearPlayable(layout, x, y, offset)) list.Add(new Vector2Int(x, y));
             }
         return list;
+    }
+    // (x, y)에서 가장 가까운 플레이 칸까지의 체비셰프 거리. limit 안에 없으면 limit + 1.
+    // 맵 바깥이든 안쪽 구멍이든 같은 방식으로 잰다. IsNearPlayable(limit)이 참이면 결과는 limit 이하다.
+    static int PlayableDistance(MapLayout layout, int x, int y, int limit)
+    {
+        for (int ring = 0; ring <= limit; ring++)
+            for (int dy = -ring; dy <= ring; dy++)
+                for (int dx = -ring; dx <= ring; dx++)
+                {
+                    if (Mathf.Max(Mathf.Abs(dx), Mathf.Abs(dy)) != ring) continue;
+                    int nx = x + dx; int ny = y + dy;
+                    if (nx < 0 || ny < 0 || nx >= layout.Width || ny >= layout.Height) continue;
+                    if (layout[nx, ny] != MapCell.Void) return ring;
+                }
+        return limit + 1;
     }
     bool IsNearPlayable(MapLayout layout, int x, int y, int offset)
     {
