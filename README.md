@@ -390,15 +390,17 @@ AI 대전<br>
 <tr>
 <td align="center"><b>이펙트</b></td>
 <td>
-Free Game VFX (Eric VFX Studio)<br>
-Magic effects pack
+Free Game VFX Collection (URP) (Eric VFX Studio, Unity Asset Store, 무료)<br>
+Magic Effects FREE (Hovl Studio, Unity Asset Store, 무료)<br>
+Fire VFX Package URP (Wallcoeur, itch.io, 무료)
 </td>
 </tr>
 <tr>
 <td align="center"><b>모델</b></td>
 <td>
 마법사, 기본 완드: Meshy AI로 생성<br>
-화염 향로: Stylized Fantasy Armory (Daniel Mistage)
+화염 향로: STYLIZED Fantasy Armory - Low Poly 3D Art (Daniel Mistage, Unity Asset Store, 무료)<br>
+맵 벽·바닥·소품(<code>Assets/ThirdParty/MapParts</code>): 출처 확인 후 기재 예정
 </td>
 </tr>
 <tr>
