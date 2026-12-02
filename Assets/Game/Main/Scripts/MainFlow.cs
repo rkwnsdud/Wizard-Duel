@@ -148,13 +148,13 @@ public class MainFlow : MonoBehaviour
     {
         backdrop.HoldTitle();
         stage.gameObject.SetActive(true);
-        stage.Show(settings, true);
+        stage.Show(settings);
         yield return startTransition.Hide();
         yield return ShowAiLobby();
         transition = null;
     }
 
-    // 무대가 맵을 이어받은 뒤(stage.Show) 로비 화면 UI를 올리고 모형 마법사 둘을 세운다.
+    // 무대가 맵을 이어받은 뒤(stage.Show) 로비 화면 UI를 올린다.
     IEnumerator ShowAiLobby()
     {
         PlayBgm(lobbyBgm);
@@ -183,7 +183,7 @@ public class MainFlow : MonoBehaviour
         }
         // 같은 설정의 전투 맵이 같은 자리에 섰으므로 미리보기 맵을 감추고, 카메라를 내 스폰 지점으로 내려보낸다.
         // 호스트라서 내 플레이어가 이미 소환되어 따라가는 카메라가 켜졌지만, 같은 프레임 LateUpdate 전에 Dive가 붙잡아 두었다가
-        // 다 내려가면 넘겨준다. 모형 마법사는 실제 플레이어가 마법진과 함께 나타난 지금 걷는다.
+        // 다 내려가면 넘겨준다. 실제 플레이어는 지금 등장 연출과 함께 나타난다.
         stage.StopPreview();
         backdrop.HideMap();
         backdrop.Dive(aiDuel.Arena, 0);
@@ -207,7 +207,7 @@ public class MainFlow : MonoBehaviour
         resultBanner.Hide();
         backdrop.RetakeCamera();
         stage.gameObject.SetActive(true);
-        stage.Show(settings, true);
+        stage.Show(settings);
         yield return ShowAiLobby();
         transition = null;
     }
@@ -286,7 +286,6 @@ public class MainFlow : MonoBehaviour
         lobby.SetStarting(network.IsStarting);
         // 이전 요청의 응답이 더 최신인 방장 입력을 되돌리지 않게 한다.
         if (!network.IsHost || !network.HasPendingSettings) lobby.ApplySettings(settings);
-        stage.SetOpponentPresent(latest.OpponentPresent);
         if (latest.Phase == LobbyPhase.Lobby)
         {
             stage.Preview(settings);
@@ -337,7 +336,7 @@ public class MainFlow : MonoBehaviour
             else if (wantsLobby)
             {
                 stage.gameObject.SetActive(true);
-                stage.Show(settings, latest.OpponentPresent);
+                stage.Show(settings);
                 yield return startTransition.Hide();
                 // 승인 직후 취소·이탈했다면 감춘 시작 화면으로 바로 돌아간다.
                 if (wantsLobby)
@@ -409,7 +408,7 @@ public class MainFlow : MonoBehaviour
         if (!wantsLobby) yield break;
         backdrop.RetakeCamera();
         stage.gameObject.SetActive(true);
-        stage.Show(settings, latest.OpponentPresent);
+        stage.Show(settings);
         lobby.gameObject.SetActive(true);
         lobby.Open(network.IsHost, latest.Code, settings, latest.OpponentPresent);
         stage.Reveal();

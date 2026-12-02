@@ -363,7 +363,7 @@ public class LobbyInputTests : PlayModeTestFixture
         TitleBackdrop backdrop = Field<TitleBackdrop>(flow, "backdrop");
         ProceduralMap titleMap = Field<ProceduralMap>(backdrop, "map");
         OpenLobby(true);
-        // 실제 흐름처럼 대기실과 함께 모형 마법사 무대도 켜 둔다.
+        // 실제 흐름처럼 로비 화면과 함께 무대도 켜 둔다.
         LobbyStage stage = Field<LobbyStage>(flow, "stage");
         stage.gameObject.SetActive(true);
         SetField(flow, "wantsLobby", true);
@@ -388,7 +388,7 @@ public class LobbyInputTests : PlayModeTestFixture
         Assert.That(Field<Button>(lobby, "startButton").interactable, Is.False);
         yield return new WaitForSecondsRealtime(0.5f);
         Assert.That(lobby.gameObject.activeSelf, Is.False, "The lobby UI leaves while the camera dives to my spawn.");
-        Assert.That(stage.gameObject.activeSelf, Is.True, "The mock wizards stay until the local player spawns.");
+        Assert.That(stage.gameObject.activeSelf, Is.True, "The stage stays until the local player spawns.");
         Assert.That(Field<bool>(flow, "battleVisible"), Is.False);
         Assert.That(Field<Coroutine>(flow, "transition"), Is.Not.Null);
         Assert.That(Field<object>(backdrop, "blend").ToString(), Is.EqualTo("Enter"));
