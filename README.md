@@ -400,7 +400,7 @@ Fire VFX Package URP (Wallcoeur, itch.io, 무료)
 <td>
 마법사, 기본 완드: Meshy AI로 생성<br>
 화염 향로: STYLIZED Fantasy Armory - Low Poly 3D Art (Daniel Mistage, Unity Asset Store, 무료)<br>
-맵 벽·바닥·소품: Ultimate Modular Ruins Pack (Quaternius, quaternius.com, 무료)
+맵 벽·바닥·소품: Ultimate Modular Ruins Pack (Quaternius, quaternius.com, 무료, CC0)
 </td>
 </tr>
 <tr>
