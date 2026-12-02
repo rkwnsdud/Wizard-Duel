@@ -25823,11 +25823,11 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3b8cbf9fea6224b4eae5bf22a39548fa, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ArenaBackgroundBuilderNew
+  appearanceSource: {fileID: 1787997951}
   map: {fileID: 1500475747}
   backgroundRoot: {fileID: 1500475750}
   farGroundPrefab: {fileID: 0}
   floorFillVariants:
-  appearanceSource: {fileID: 1787997951}
   - {fileID: 2998160536925107046, guid: 986326ec0bfd8f7429656c1d39ddcd2d, type: 3}
   - {fileID: 2419551078304039022, guid: cc96f872f659b7149be488c8b6ab806a, type: 3}
   - {fileID: 1956404662427341329, guid: d70230f6be575094d92601966232ed68, type: 3}
@@ -31608,11 +31608,11 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3b8cbf9fea6224b4eae5bf22a39548fa, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ArenaBackgroundBuilderNew
+  appearanceSource: {fileID: 0}
   map: {fileID: 1787997947}
   backgroundRoot: {fileID: 1787997950}
   farGroundPrefab: {fileID: 0}
   floorFillVariants:
-  appearanceSource: {fileID: 0}
   - {fileID: 2998160536925107046, guid: 986326ec0bfd8f7429656c1d39ddcd2d, type: 3}
   - {fileID: 2419551078304039022, guid: cc96f872f659b7149be488c8b6ab806a, type: 3}
   - {fileID: 1956404662427341329, guid: d70230f6be575094d92601966232ed68, type: 3}
