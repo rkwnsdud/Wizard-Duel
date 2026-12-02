@@ -276,8 +276,9 @@ public class ArenaBackgroundBuilderNew : MonoBehaviour
         Vector2Int rep = mirrored ? m : c;
         var rng = new CellRandom(seed, rep, DecoChannel);
         // 자연스럽게: 맵 가까이는 빽빽하고 멀수록 성기며, 노이즈로 덩어리지게 모인다.
-        // 거리는 대표 칸이 아니라 이 칸 기준이지만 맵 중심 대칭이라 두 칸이 같다. 범위가 달라도 같은 칸은 같은 값이다.
-        float distance = PlayableDistance(layout, c.x, c.y, decoOffsetCells);
+        // 거리는 대표 칸 기준으로 재서 대칭이 없는 맵에서도 쌍의 두 칸이 같은 밀도를 쓴다.
+        // 성김이 멈추는 거리(DecoFalloffCells)까지만 재므로 깔 범위가 달라도 같은 칸은 같은 값이다.
+        float distance = PlayableDistance(layout, rep.x, rep.y, Mathf.CeilToInt(DecoFalloffCells));
         float falloff = Mathf.Lerp(1f, DecoMinDensity, Mathf.Clamp01(distance / DecoFalloffCells));
         float cluster = Mathf.PerlinNoise(rep.x * DecoClusterScale + 31.7f + (seed & 0xFF) * 0.37f,
             rep.y * DecoClusterScale + 17.3f);
