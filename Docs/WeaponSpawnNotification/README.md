@@ -13,7 +13,7 @@ a full/blocked map does not.
 
 - Top centre, 440 x 58 at reference resolution 1920 x 1080, 38-unit top margin.
 - DoHyeon font, dark translucent background, restrained gold border.
-- Fixed text: **마법 무기가 등장했습니다!** No weapon or location details.
+- Fixed text: **마법 무기가 등장했습니다!** No weapon or location details. 위치와 종류는 아래 화면 밖 표시기가 알려 준다.
 - 0.12-second fade-in, 2-second hold, 0.45-second smooth fade-out (unscaled time).
 - No raycast/input blocking, no event system or additional audio listener.
 - The same 2D chime at every spawn (`SfxId.WeaponSpawnChime`). A new notice
@@ -25,6 +25,16 @@ The font is serialized on `Assets/Game/Battle/WeaponSpawnCatalog.asset`
 are entry `WeaponSpawnChime` in `Assets/Audio/Resources/SfxLibrary.asset`, edited in
 **Tools > Wizard Duel > 효과음 패널**. Timing and layout are in the notification
 component. Neither the scene nor the combat/spawn schedule needs additional setup.
+
+## 화면 밖 무기 표시기
+
+땅에 남은 무기가 화면 밖에 있으면 그 방향의 화면 가장자리에 무기 아이콘이 든 말풍선이 뜬다. 풍선 꼬리가 무기 쪽을 가리키고, 무기를 줍거나 라운드가 끝나면 사라진다. 화면 안으로 들어오면 숨는다.
+
+- `Assets/Game/UI/Scripts/WeaponOffscreenIndicator.cs`: 무기마다 풍선을 하나씩 관리하는 오버레이 캔버스(정렬 순서 109, 입력 차단 없음). `WeaponSpawnClient.ReconcileVisuals`가 새 드롭을 만들 때 `Track`, 사라질 때 `Untrack`, 라운드 정리 때 `Clear`를 부른다.
+- `Assets/Game/UI/Scripts/OffscreenMarker.cs`: 화면 좌표에서 가장자리 위치와 방향을 구하는 순수 계산. 좌우·위는 60, 아래는 하단 HUD를 피해 150(기준 해상도 1920×1080 단위)만큼 들인다.
+- 아이콘은 `WeaponDefinition.icon`이다. 풍선 모양은 코드로 그리므로 따로 이미지 파일이 없다.
+- 서버 스냅샷으로 이미 알고 있는 위치만 쓰므로 새 네트워크 메시지나 프로토콜 버전 변경은 없다.
+- 테스트: `Assets/Tests/Editor/Battle/OffscreenMarkerTests.cs`
 
 ## Sound provenance and regeneration
 

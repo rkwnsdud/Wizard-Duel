@@ -588,8 +588,16 @@ public class LobbyInputTests : PlayModeTestFixture
 
         string[] after = map.GeneratedLayout.ToLayout();
         Assert.That(after.Length, Is.EqualTo(before.Length));
+        // 텔레포트 타일(숫자)은 덤불 다음에 자리를 고르므로 덤불 밀도에 따라 옮겨질 수 있다. 벽만 비교하려고 바닥으로 본다.
+        static string WallsOnly(string row)
+        {
+            var chars = row.Replace('*', '.').ToCharArray();
+            for (int i = 0; i < chars.Length; i++)
+                if (TeleporterRegions.IsSymbol(chars[i])) chars[i] = '.';
+            return new string(chars);
+        }
         for (int row = 0; row < before.Length; row++)
-            Assert.That(after[row].Replace('*', '.'), Is.EqualTo(before[row].Replace('*', '.')), $"Row {row} changed walls.");
+            Assert.That(WallsOnly(after[row]), Is.EqualTo(WallsOnly(before[row])), $"Row {row} changed walls.");
 
         IReadOnlyList<Transform> pieces = map.Pieces;
         Vector3[] homes = Field<Vector3[]>(backdrop, "homes");
