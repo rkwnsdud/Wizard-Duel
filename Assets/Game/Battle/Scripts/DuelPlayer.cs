@@ -9,13 +9,12 @@ public sealed class DuelPlayer : NetworkBehaviour, IAttackAuthority, IShotSink, 
 {
     // 0 = 방장(파랑), 1 = 참가자(빨강). DuelWizard-2 프리팹에서 1로 덮어쓴다.
     [SerializeField] int slot;
-    // 소환 이펙트는 로비 화면의 모형 마법사(LobbyStage)와 같은 값으로 재생한다.
-    [SerializeField, Min(0f)] float spawnEffectDuration = 1.35f;
+    // 전투가 시작될 때 마법사가 등장하는 연출. 길이는 SpawnEffectController.TotalDuration이다.
     [SerializeField, Min(0.1f)] float spawnRuneRadius = 1.35f;
     [SerializeField] Color blueSpawnColor = new Color(0.08f, 1.4f, 2.2f, 1f);
     [SerializeField] Color redSpawnColor = new Color(2.2f, 0.22f, 0.035f, 1f);
 
-    public float SpawnEffectDuration => spawnEffectDuration;
+    public float SpawnEffectDuration => SpawnEffectController.TotalDuration;
     public int Slot => slot;
     public bool CanUseInventory => IsSpawned && combatEnabled.Value && !playerHealth.IsDead;
     // 서버에서 체력이 0이 되는 순간 한 번 불린다.
@@ -395,8 +394,7 @@ public sealed class DuelPlayer : NetworkBehaviour, IAttackAuthority, IShotSink, 
 
     void PlaySpawnEffect()
     {
-        SpawnEffectController.Play(transform.position, slot, spawnEffectDuration, spawnRuneRadius,
-            0.06f, 240f, 2.1f, 36, blueSpawnColor, redSpawnColor);
+        SpawnEffectController.Play(transform, slot, spawnRuneRadius, IsOwner && !IsBot, blueSpawnColor, redSpawnColor);
     }
 
     void FollowWithCamera()
