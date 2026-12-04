@@ -28,6 +28,7 @@ public sealed class WeaponSpawnClient
     byte pendingStoredId;
     PlayerWeaponInventory pendingInventory;
     WeaponSpawnNotification notification;
+    WeaponOffscreenIndicator indicator;
 
     public WeaponSpawnClient(
         Func<NetworkManager> getManager,
@@ -236,7 +237,12 @@ public sealed class WeaponSpawnClient
         if (manager == null || !manager.IsClient || catalog == null) return;
         removals.Clear();
         foreach (var pair in visuals) if (!drops.ContainsKey(pair.Key)) removals.Add(pair.Key);
-        foreach (uint id in removals) { UnityEngine.Object.Destroy(visuals[id].gameObject); visuals.Remove(id); }
+        foreach (uint id in removals)
+        {
+            UnityEngine.Object.Destroy(visuals[id].gameObject);
+            visuals.Remove(id);
+            if (indicator != null) indicator.Untrack(id);
+        }
         foreach (var pair in drops)
         {
             if (visuals.ContainsKey(pair.Key)) continue;
@@ -244,6 +250,9 @@ public sealed class WeaponSpawnClient
             var entry = catalog.Find(pair.Value.Weapon);
             visual.Initialize(manager, entry, pair.Value.Ground, pair.Value.Born, entry.rotationSpeed);
             visuals.Add(pair.Key, visual);
+            // 화면 밖에 있으면 가장자리에 방향 표시를 띄운다. 모형이 사라지면 표시도 함께 지운다.
+            if (indicator == null && hostObject != null) indicator = hostObject.AddComponent<WeaponOffscreenIndicator>();
+            if (indicator != null) indicator.Track(pair.Key, entry.icon, visual.transform);
             // This method runs only on clients, after server confirmation. Existing
             // IDs survive inventory snapshots, so pickup/swap acknowledgements and
             // repeated snapshots cannot replay the notice. Hosts also use this path.
@@ -256,5 +265,6 @@ public sealed class WeaponSpawnClient
     {
         foreach (var visual in visuals.Values) if (visual != null) UnityEngine.Object.Destroy(visual.gameObject);
         visuals.Clear();
+        if (indicator != null) indicator.Clear();
     }
 }
