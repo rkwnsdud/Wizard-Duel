@@ -109,3 +109,6 @@ InitTestScene*.unity*
 # 리눅스 서버 배포: Unity 라이선스와 서버별 설정은 올리지 않는다.
 /Deploy/Server/secrets/
 /Deploy/Server/.env
+
+# 로컬 도구 설정: 내 PC 경로가 들어 있어 올리지 않는다.
+/.mcp.json

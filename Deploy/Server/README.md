@@ -14,11 +14,9 @@
 1. **사양**: x86_64, RAM 8GB 이상, 디스크 여유 20GB 이상을 권장한다. Unity 에디터 이미지만 5.7GB이고, 첫 빌드에서 에셋을 전부 가져온다.
 2. **Docker**: Docker Engine 23 이상(BuildKit 기본 사용)과 `docker compose` 플러그인을 설치하고, 배포할 계정을 `docker` 그룹에 넣는다.
 3. **포트**: 방화벽(ufw 등)과 클라우드 보안 그룹에서 **UDP** 7777을 연다.
-4. **저장소 받기**: 서버에서 SSH 키를 만들어 본인 GitHub 계정의 SSH keys에 등록하고 clone한다. 저장소 전용 deploy key는 저장소 관리자만 등록할 수 있어서 개인 키를 쓴다. 이 키로는 본인 계정이 접근할 수 있는 모든 저장소에 접근할 수 있다.
+4. **저장소 받기**: 저장소가 공개라서 인증 없이 HTTPS로 받는다. 서버에 SSH 키나 GitHub 토큰을 둘 필요가 없고, `git pull`도 그대로 된다. 서버에 개인 키를 두면 그 키로 접근할 수 있는 모든 저장소가 함께 노출되므로 쓰지 않는다.
    ```bash
-   ssh-keygen -t ed25519 -C wizard-duel-server
-   cat ~/.ssh/id_ed25519.pub
-   git clone git@github.com:rkwnsdud/Wizard-Duel.git
+   git clone https://github.com/rkwnsdud/Wizard-Duel.git
    ```
 5. **Unity 라이선스와 계정**: 빌드 컨테이너가 Unity 라이선스를 직접 활성화한다. `.ulf` 파일을 그대로 넣으면 Unity가 라이선스로 인식하지 못하고 종료 코드 198("No valid Unity Editor license")로 끝난다. 그래서 GameCI와 같은 방식으로 `.ulf`에서 시리얼을 꺼내 Unity 계정 이메일·비밀번호와 함께 활성화하고, 빌드가 끝나면 반납한다. 아래 세 파일을 `Deploy/Server/secrets/`에 둔다. 이 폴더는 `.gitignore`에 들어 있고, 빌드 중에만 secret으로 컨테이너에 들어가 이미지에는 남지 않는다.
 
