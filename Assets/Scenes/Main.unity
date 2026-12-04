@@ -25823,6 +25823,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3b8cbf9fea6224b4eae5bf22a39548fa, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ArenaBackgroundBuilderNew
+  appearanceSource: {fileID: 1787997951}
   map: {fileID: 1500475747}
   backgroundRoot: {fileID: 1500475750}
   farGroundPrefab: {fileID: 0}
@@ -25835,7 +25836,10 @@ MonoBehaviour:
   pillarVariants:
   - {fileID: 919132149155446097, guid: 6dbea1667d2618b4c8e82b487c43e44a, type: 3}
   - {fileID: 919132149155446097, guid: a2e821eec0bd3e6438417b75a79e5a6d, type: 3}
-  - {fileID: 919132149155446097, guid: 7741c8a56619ced40a685641c4886a2c, type: 3}
+  - {fileID: 919132149155446097, guid: d97bc65f53974784689a19c7df43c53f, type: 3}
+  - {fileID: 919132149155446097, guid: a80888ce38464a34bb81f0352144cf0e, type: 3}
+  - {fileID: 919132149155446097, guid: 971b4599be771a345901d1918ff846eb, type: 3}
+  - {fileID: 3908350589495171670, guid: c87e7197a319345429fe8e8ef2b8f2e6, type: 3}
   torchVariants:
   - {fileID: 919132149155446097, guid: f3c7ff72d64c4c24ab46bb4c04e628f5, type: 3}
   extraDecorVariants: []
@@ -31604,6 +31608,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3b8cbf9fea6224b4eae5bf22a39548fa, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ArenaBackgroundBuilderNew
+  appearanceSource: {fileID: 0}
   map: {fileID: 1787997947}
   backgroundRoot: {fileID: 1787997950}
   farGroundPrefab: {fileID: 0}
@@ -31616,7 +31621,10 @@ MonoBehaviour:
   pillarVariants:
   - {fileID: 919132149155446097, guid: 6dbea1667d2618b4c8e82b487c43e44a, type: 3}
   - {fileID: 919132149155446097, guid: a2e821eec0bd3e6438417b75a79e5a6d, type: 3}
-  - {fileID: 919132149155446097, guid: 7741c8a56619ced40a685641c4886a2c, type: 3}
+  - {fileID: 919132149155446097, guid: d97bc65f53974784689a19c7df43c53f, type: 3}
+  - {fileID: 919132149155446097, guid: a80888ce38464a34bb81f0352144cf0e, type: 3}
+  - {fileID: 919132149155446097, guid: 971b4599be771a345901d1918ff846eb, type: 3}
+  - {fileID: 3908350589495171670, guid: c87e7197a319345429fe8e8ef2b8f2e6, type: 3}
   torchVariants:
   - {fileID: 919132149155446097, guid: f3c7ff72d64c4c24ab46bb4c04e628f5, type: 3}
   extraDecorVariants: []

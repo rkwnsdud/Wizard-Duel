@@ -100,6 +100,29 @@ public class ArenaBackgroundRangeTests
         Assert.That(decorations, Is.GreaterThan(0), "The background must have decorations to compare.");
     }
 
+    // 대칭이 없는 맵은 미러 두 칸의 플레이 영역까지 거리가 다르다. 밀도를 이 칸 기준으로 재면 한쪽에만 장식이 놓인다.
+    [Test]
+    public void MirroredFloorCells_ShareTheDecorationDecision_WhenTheMapHasNoSymmetry()
+    {
+        ProceduralMap map = BattleMap("Asymmetric Mirror Background", AsymmetricSettings);
+        MapLayout layout = map.GeneratedLayout;
+        Dictionary<string, Piece> pieces = Pieces(map);
+
+        int pairs = 0;
+        foreach (KeyValuePair<string, Piece> pair in pieces)
+        {
+            if (!pair.Key.StartsWith("Deco_")) continue;
+            Vector2Int cell = Cell(pair.Key);
+            Vector2Int mirrorCell = new Vector2Int(layout.Width - 1 - cell.x, layout.Height - 1 - cell.y);
+            string mirror = "Deco_" + mirrorCell.x + "_" + mirrorCell.y;
+            // 미러 칸에도 바닥이 깔려 있어야 장식을 놓을 수 있는 칸이다.
+            if (mirror == pair.Key || !pieces.ContainsKey("Apron_" + mirrorCell.x + "_" + mirrorCell.y)) continue;
+            pairs++;
+            Assert.That(pieces.ContainsKey(mirror), Is.True, pair.Key + " has a floor-backed mirror cell without a decoration.");
+        }
+        Assert.That(pairs, Is.GreaterThan(0), "The map must have decoration pairs to compare.");
+    }
+
     // 배경 seed는 레이아웃에서만 나오므로 같은 설정이면 클라이언트마다 같은 배경을 깔아야 한다.
     [Test]
     public void SameSettings_BuildTheSameBackgroundTwice()
