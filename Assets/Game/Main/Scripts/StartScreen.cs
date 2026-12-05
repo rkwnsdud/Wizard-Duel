@@ -28,6 +28,7 @@ public class StartScreen : MonoBehaviour
     [Tooltip("설정 모달. 코드 입력 모달처럼 화면 전체를 덮는다.")]
     [SerializeField] GameObject optionsBox;
     [SerializeField] GraphicsOptionsPanel graphicsOptions;
+    [SerializeField] AudioOptionsPanel audioOptions;
     [SerializeField] TMP_InputField codeField;
     [SerializeField] TMP_Text joinButtonLabel;
     [SerializeField] TMP_Text joinMessage;
@@ -122,6 +123,7 @@ public class StartScreen : MonoBehaviour
     {
         ShowOptionsBox(true);
         graphicsOptions.Open();
+        audioOptions.Open();
     }
 
     // 설정 모달의 닫기 버튼과 바깥 어두운 부분이 부른다.

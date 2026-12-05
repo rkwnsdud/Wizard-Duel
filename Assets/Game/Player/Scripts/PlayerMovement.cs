@@ -34,7 +34,7 @@ public class PlayerMovement : MonoBehaviour
     {
         float horizontal = 0f;
         float vertical = 0f;
-        Keyboard keyboard = Keyboard.current;
+        Keyboard keyboard = PlayerInputGate.Blocked ? null : Keyboard.current;
         if (keyboard != null)
         {
             if (keyboard.wKey.isPressed) vertical += 1f;

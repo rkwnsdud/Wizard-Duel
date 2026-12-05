@@ -12,6 +12,8 @@ public static class Sfx
     {
         public AudioSource source;
         public SfxId id;
+        // 표의 크기. 설정의 효과음 크기를 바꾸면 울리는 중인 소리도 이 값에 다시 곱한다.
+        public float volume;
     }
 
     sealed class Stretched
@@ -38,7 +40,16 @@ public static class Sfx
         Voice voice = TakeVoice();
         voice.id = id;
         Apply(voice.source, entry);
+        voice.volume = entry.volume;
+        voice.source.volume = entry.volume * AudioVolume.Effects;
         voice.source.Play();
+    }
+
+    // 설정의 효과음 크기가 바뀌었다. 울리는 중인 소리에도 바로 반영한다.
+    public static void ApplyVolume()
+    {
+        if (host == null) return;
+        foreach (Voice voice in voices) voice.source.volume = voice.volume * AudioVolume.Effects;
     }
 
     // 다시 울리면 안 되는 소리(알림)를 끊을 때 쓴다.
