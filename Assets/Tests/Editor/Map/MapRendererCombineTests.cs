@@ -496,11 +496,11 @@ public class MapRendererCombineTests
         CombinedRoots(map).SelectMany(root => root.GetComponentsInChildren<MeshFilter>(true))
             .Select(filter => filter.sharedMesh).ToArray();
 
-    // 부시, 파괴 가능한 벽, 먼 바닥(FarGround)을 뺀, 합치기 대상과 스폰 타일의 렌더러.
+    // 부시, 파괴 가능한 벽, 먼 바닥(FarGround), 가장자리 안개(EdgeFog)를 뺀, 합치기 대상과 스폰 타일의 렌더러.
     static IEnumerable<MeshRenderer> StaticRenderers(ProceduralMap map) =>
         map.GetComponentsInChildren<MeshRenderer>(true).Where(renderer =>
             renderer.GetComponentInParent<BushBlock>() == null && !IsDestructibleWall(renderer.transform) &&
-            !renderer.name.StartsWith("FarGround"));
+            !renderer.name.StartsWith("FarGround") && renderer.name != ArenaBackgroundBuilderNew.EdgeFogName);
 
     static List<Renderer> BushRenderers(ProceduralMap map) =>
         map.Blocks.OfType<BushBlock>().SelectMany(bush => bush.GetComponentsInChildren<Renderer>(true)).ToList();

@@ -174,14 +174,14 @@ public class ArenaBackgroundRangeTests
         return map;
     }
 
-    // 먼 바닥(FarGround)을 뺀 배경 조각을 이름으로 담는다. 이름이 겹치면 한 칸에 같은 종류를 두 번 깐 것이라 Add에서 실패한다.
+    // 먼 바닥(FarGround)과 가장자리 안개(EdgeFog)를 뺀 배경 조각을 이름으로 담는다. 이름이 겹치면 한 칸에 같은 종류를 두 번 깐 것이라 Add에서 실패한다.
     static Dictionary<string, Piece> Pieces(ProceduralMap map)
     {
         Transform background = map.GetComponentInChildren<ArenaBackgroundBuilderNew>(true).transform;
         var pieces = new Dictionary<string, Piece>();
         foreach (Transform child in background)
         {
-            if (child.name.StartsWith("FarGround")) continue;
+            if (child.name.StartsWith("FarGround") || child.name == ArenaBackgroundBuilderNew.EdgeFogName) continue;
             MeshFilter filter = child.GetComponentInChildren<MeshFilter>(true);
             pieces.Add(child.name, new Piece
             {

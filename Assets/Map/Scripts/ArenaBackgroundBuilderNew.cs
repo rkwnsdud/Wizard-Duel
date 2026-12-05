@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 // 전장 바깥을 빙 둘러싸는 던전 배경. 벽은 쓰지 않는다.
 [DisallowMultipleComponent]
@@ -65,6 +66,17 @@ public class ArenaBackgroundBuilderNew : MonoBehaviour
     [SerializeField] float decoGroundY = 0f;
     [Tooltip("특정 프리팹만 따로 회전시키고 싶을 때 여기에 추가한다. 같은 프리팹 항목이 있으면 카테고리 설정보다 우선한다.")]
     [SerializeField] List<BackgroundRotationOverride> rotationOverrides;
+    [Header("Edge Fog")]
+    [Tooltip("배경(바닥·장식) 바깥 가장자리를 안개로 한 바퀴 둘러, 배경이 끝나는 경계가 또렷하게 보이지 않게 한다.")]
+    [SerializeField] bool edgeFog = true;
+    [Tooltip("안개 색. 바깥 먼 바닥이 보이는 색과 비슷하게 맞추면 안개가 옅어지는 쪽이 자연스럽게 이어진다.")]
+    [SerializeField] Color edgeFogColor = new Color(0.40f, 0.39f, 0.36f, 1f);
+    [Tooltip("배경 바깥 가장자리에서 안쪽으로 몇 칸부터 안개가 끼기 시작할지.")]
+    [SerializeField, Min(0.5f)] float edgeFogInsetCells = 3f;
+    [Tooltip("가장 짙은 곳에서 바깥으로 몇 칸에 걸쳐 안개가 옅어질지.")]
+    [SerializeField, Min(1f)] float edgeFogFadeCells = 9f;
+    [Tooltip("가장 짙은 곳의 진하기(0~1).")]
+    [SerializeField, Range(0f, 1f)] float edgeFogDensity = 0.95f;
 
     void Start()
     {
@@ -98,6 +110,7 @@ public class ArenaBackgroundBuilderNew : MonoBehaviour
         if (map == null) map = FindSingleMap();
         if (backgroundRoot == null) backgroundRoot = transform;
         combiner?.Clear();
+        DestroyFogMesh();
         combining = combineRenderers;
         if (combining && combiner == null) combiner = new MapRendererCombiner();
         for (int i = backgroundRoot.childCount - 1; i >= 0; i--)
@@ -139,6 +152,7 @@ public class ArenaBackgroundBuilderNew : MonoBehaviour
         foreach (Vector2Int c in decoCells)
             if (floorCells.Contains(c)) PlaceDeco(c, layout, seed);
         if (combining) combiner.Build(backgroundRoot);
+        BuildEdgeFog(layout);
     }
 
     // appearanceSource가 있으면 모양에 관한 값을 그쪽 것으로 덮는다. 직렬화된 값이 바뀌어도 되도록 매번 가져온다.
@@ -161,12 +175,18 @@ public class ArenaBackgroundBuilderNew : MonoBehaviour
         extraRotation = source.extraRotation;
         decoGroundY = source.decoGroundY;
         rotationOverrides = source.rotationOverrides;
+        edgeFog = source.edgeFog;
+        edgeFogColor = source.edgeFogColor;
+        edgeFogInsetCells = source.edgeFogInsetCells;
+        edgeFogFadeCells = source.edgeFogFadeCells;
+        edgeFogDensity = source.edgeFogDensity;
     }
 
     void OnDestroy()
     {
         // 런타임에 만든 메시는 오브젝트가 사라져도 남으므로 직접 지운다.
         combiner?.Clear();
+        DestroyFogMesh();
     }
 
     // Instantiate(prefab, position, rotation, backgroundRoot)로 만든 오브젝트의 backgroundRoot 기준 행렬. 스케일은 프리팹 그대로다.
@@ -484,6 +504,204 @@ public class ArenaBackgroundBuilderNew : MonoBehaviour
             if (Application.isPlaying) Destroy(col);
             else DestroyImmediate(col);
         }
+    }
+
+    // 안개는 낮은 층(바닥과 장식 밑동)과 높은 층(장식 윗부분) 두 겹이다. 높은 층은 옅게 깔아 두께가 있어 보이게 한다.
+    const float FogLowY = 0.3f;
+    const float FogHighY = 1.4f;
+    const float FogHighAlpha = 0.55f;
+    // 알파가 이보다 작은 네 꼭짓점으로 된 칸은 그리지 않는다.
+    const float FogMinAlpha = 0.004f;
+    public const string EdgeFogName = "EdgeFog";
+    static Material sharedFogMaterial;
+    static bool fogShaderMissing;
+    static readonly int FogColorId = Shader.PropertyToID("_Color");
+    Mesh fogMesh;
+    Transform fogTransform;
+    MaterialPropertyBlock fogProperties;
+    // 안개 격자 한 층의 꼭짓점 자리(fogTransform 기준)와 진하기. 두 층은 같은 순서로 이어 붙어 있다(낮은 층, 높은 층).
+    Vector3[] fogPoints;
+    float[] fogBaseAlpha;
+    Color[] fogColors;
+
+    // 안개 격자 한 층의 꼭짓점 수. 안개가 없으면 0이다.
+    public int FogPointCount => fogMesh != null && fogPoints != null ? fogPoints.Length : 0;
+
+    // 안개 꼭짓점 i의 월드 위치. 물결(TitleBackdrop)이 조각과 같은 출발 시간을 매기는 데 쓴다.
+    public Vector3 FogPointPosition(int i) => fogTransform.TransformPoint(fogPoints[i]);
+
+    // 안개 꼭짓점마다 얼마나 보일지(0은 안 보임, 1은 원래 진하기). 길이는 FogPointCount다.
+    // 물결로 조각이 가라앉고 솟는 동안 그 자리의 안개도 같이 옅어지고 짙어지게 한다.
+    public void SetFogLevels(float[] levels)
+    {
+        int count = FogPointCount;
+        if (count == 0 || levels == null || levels.Length != count) return;
+        for (int i = 0; i < count; i++)
+        {
+            float level = Mathf.Clamp01(levels[i]);
+            fogColors[i].a = fogBaseAlpha[i] * level;
+            fogColors[count + i].a = fogBaseAlpha[i] * FogHighAlpha * level;
+        }
+        fogMesh.colors = fogColors;
+    }
+
+    // 배경 바깥 가장자리를 따라 안개 고리를 깐다. 맵 조각이 아니라 물결(Pieces)에 넣지 않고 합치지도 않는다.
+    // 진하기는 가장 가까운 플레이 칸까지의 체비셰프 거리(배경을 까는 기준과 같다)로 정한다.
+    void BuildEdgeFog(MapLayout layout)
+    {
+        if (!edgeFog || edgeFogDensity <= 0f) return;
+        // 전용 서버처럼 그리지 않는 곳에서는 만들지 않는다.
+        if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null) return;
+        Material material = FogMaterial();
+        if (material == null) return;
+
+        // 배경 바깥 끝(마지막 바닥 칸의 바깥 모서리)까지의 칸 거리.
+        float edge = rimOffsetCells + 0.5f;
+        int pad = rimOffsetCells + Mathf.CeilToInt(edgeFogFadeCells) + 2;
+        int gw = layout.Width + pad * 2;
+        int gh = layout.Height + pad * 2;
+        float[] alpha = new float[gw * gh];
+        int[] distance = ChebyshevDistances(layout, pad, gw, gh);
+        bool any = false;
+        for (int i = 0; i < alpha.Length; i++)
+        {
+            float d = distance[i];
+            float rise = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(edge - edgeFogInsetCells, edge, d));
+            float fall = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(edge + 1f, edge + edgeFogFadeCells, d));
+            alpha[i] = rise * fall * edgeFogDensity;
+            any |= alpha[i] > FogMinAlpha;
+        }
+        if (!any) return;
+
+        var vertices = new List<Vector3>();
+        var colors = new List<Color>();
+        var uvs = new List<Vector2>();
+        var triangles = new List<int>();
+        // 낮은 층을 먼저 그려야 위에서 볼 때 높은 층이 그 위에 덮인다.
+        AddFogLayer(layout, pad, gw, gh, alpha, FogLowY, 1f, 0f, vertices, colors, uvs, triangles);
+        AddFogLayer(layout, pad, gw, gh, alpha, FogHighY, FogHighAlpha, 1f, vertices, colors, uvs, triangles);
+
+        int count = gw * gh;
+        fogPoints = new Vector3[count];
+        for (int i = 0; i < count; i++) fogPoints[i] = vertices[i];
+        fogBaseAlpha = alpha;
+        fogColors = colors.ToArray();
+
+        fogMesh = new Mesh { name = EdgeFogName };
+        if (vertices.Count > 65000) fogMesh.indexFormat = IndexFormat.UInt32;
+        fogMesh.SetVertices(vertices);
+        fogMesh.SetColors(colors);
+        fogMesh.SetUVs(0, uvs);
+        fogMesh.SetTriangles(triangles, 0);
+        fogMesh.RecalculateBounds();
+
+        var go = new GameObject(EdgeFogName);
+        go.transform.SetParent(backgroundRoot, false);
+        fogTransform = go.transform;
+        go.AddComponent<MeshFilter>().sharedMesh = fogMesh;
+        var renderer = go.AddComponent<MeshRenderer>();
+        renderer.sharedMaterial = material;
+        renderer.shadowCastingMode = ShadowCastingMode.Off;
+        renderer.receiveShadows = false;
+        renderer.lightProbeUsage = LightProbeUsage.Off;
+        renderer.reflectionProbeUsage = ReflectionProbeUsage.Off;
+        if (fogProperties == null) fogProperties = new MaterialPropertyBlock();
+        fogProperties.SetColor(FogColorId, edgeFogColor);
+        renderer.SetPropertyBlock(fogProperties);
+    }
+
+    // 맵을 pad칸 넓힌 격자에서 칸마다 가장 가까운 플레이 칸까지의 체비셰프 거리. 두 번 훑어 구한다.
+    static int[] ChebyshevDistances(MapLayout layout, int pad, int gw, int gh)
+    {
+        const int Far = 1 << 20;
+        var d = new int[gw * gh];
+        for (int gy = 0; gy < gh; gy++)
+            for (int gx = 0; gx < gw; gx++)
+            {
+                int x = gx - pad, y = gy - pad;
+                bool playable = x >= 0 && y >= 0 && x < layout.Width && y < layout.Height && layout[x, y] != MapCell.Void;
+                d[gy * gw + gx] = playable ? 0 : Far;
+            }
+        for (int gy = 0; gy < gh; gy++)
+            for (int gx = 0; gx < gw; gx++)
+            {
+                int i = gy * gw + gx;
+                int v = d[i];
+                if (gx > 0) v = Mathf.Min(v, d[i - 1] + 1);
+                if (gy > 0)
+                {
+                    v = Mathf.Min(v, d[i - gw] + 1);
+                    if (gx > 0) v = Mathf.Min(v, d[i - gw - 1] + 1);
+                    if (gx < gw - 1) v = Mathf.Min(v, d[i - gw + 1] + 1);
+                }
+                d[i] = v;
+            }
+        for (int gy = gh - 1; gy >= 0; gy--)
+            for (int gx = gw - 1; gx >= 0; gx--)
+            {
+                int i = gy * gw + gx;
+                int v = d[i];
+                if (gx < gw - 1) v = Mathf.Min(v, d[i + 1] + 1);
+                if (gy < gh - 1)
+                {
+                    v = Mathf.Min(v, d[i + gw] + 1);
+                    if (gx < gw - 1) v = Mathf.Min(v, d[i + gw + 1] + 1);
+                    if (gx > 0) v = Mathf.Min(v, d[i + gw - 1] + 1);
+                }
+                d[i] = v;
+            }
+        return d;
+    }
+
+    // 칸 가운데를 꼭짓점으로 하는 격자 한 층. 네 꼭짓점이 모두 거의 투명한 칸은 뺀다.
+    void AddFogLayer(MapLayout layout, int pad, int gw, int gh, float[] alpha, float y, float alphaScale, float layer,
+        List<Vector3> vertices, List<Color> colors, List<Vector2> uvs, List<int> triangles)
+    {
+        int start = vertices.Count;
+        for (int gy = 0; gy < gh; gy++)
+            for (int gx = 0; gx < gw; gx++)
+            {
+                Vector3 world = CellToWorld(new Vector2Int(gx - pad, gy - pad), layout);
+                world.y = y;
+                vertices.Add(backgroundRoot.InverseTransformPoint(world));
+                colors.Add(new Color(1f, 1f, 1f, alpha[gy * gw + gx] * alphaScale));
+                uvs.Add(new Vector2(layer, 0f));
+            }
+        for (int gy = 0; gy < gh - 1; gy++)
+            for (int gx = 0; gx < gw - 1; gx++)
+            {
+                int a = gy * gw + gx, b = a + 1, c = a + gw, e = c + 1;
+                if (alpha[a] <= FogMinAlpha && alpha[b] <= FogMinAlpha && alpha[c] <= FogMinAlpha && alpha[e] <= FogMinAlpha)
+                    continue;
+                triangles.Add(start + a); triangles.Add(start + b); triangles.Add(start + c);
+                triangles.Add(start + b); triangles.Add(start + e); triangles.Add(start + c);
+            }
+    }
+
+    // 전용 서버 빌드처럼 셰이더가 없으면 null이다.
+    static Material FogMaterial()
+    {
+        if (sharedFogMaterial != null || fogShaderMissing) return sharedFogMaterial;
+        Shader shader = Resources.Load<Shader>("MapEdgeFog");
+        if (shader == null || !shader.isSupported)
+        {
+            fogShaderMissing = true;
+            return null;
+        }
+        sharedFogMaterial = new Material(shader) { name = "MapEdgeFog (Runtime)" };
+        return sharedFogMaterial;
+    }
+
+    void DestroyFogMesh()
+    {
+        fogPoints = null;
+        fogBaseAlpha = null;
+        fogColors = null;
+        fogTransform = null;
+        if (fogMesh == null) return;
+        if (Application.isPlaying) Destroy(fogMesh);
+        else DestroyImmediate(fogMesh);
+        fogMesh = null;
     }
 
     // 맵이 하나뿐인 씬용. Main처럼 맵이 둘이면 null을 돌려준다.
