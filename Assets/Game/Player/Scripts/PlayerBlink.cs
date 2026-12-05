@@ -86,7 +86,7 @@ public sealed class PlayerBlink : MonoBehaviour
     }
 
     void OnDestroy() => inputs?.Dispose();
-    void OnPressed(InputAction.CallbackContext context) => pressed = true;
+    void OnPressed(InputAction.CallbackContext context) => pressed = !PlayerInputGate.Blocked;
     void OnTileTeleport(PlayerTeleporter source, Vector3 from) => tileMovedWhilePending |= Pending;
 
     void Update()

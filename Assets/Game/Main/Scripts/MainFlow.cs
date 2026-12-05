@@ -22,6 +22,7 @@ public class MainFlow : MonoBehaviour
     [SerializeField] ResultBanner resultBanner;
     [SerializeField] LobbyNetwork network;
     [SerializeField] AiDuel aiDuel;
+    [SerializeField] BattleMenu battleMenu;
 
     DuelSettings settings = NetworkDuelConfig.DefaultDuelSettings();
     NetworkLobbySnapshot latest;
@@ -48,8 +49,12 @@ public class MainFlow : MonoBehaviour
         bgmSource.playOnAwake = false;
         bgmSource.loop = true;
         bgmSource.spatialBlend = 0f;
+        ApplyMusicVolume();
         PlayBgm(lobbyBgm);
     }
+
+    // 설정의 배경음악 크기를 따른다. 설정 모달에서 바꾸면 듣는 중인 곡에도 바로 반영된다.
+    void ApplyMusicVolume() => bgmSource.volume = AudioVolume.Music;
 
     void PlayBgm(AudioClip clip)
     {
@@ -76,6 +81,8 @@ public class MainFlow : MonoBehaviour
         network.Closed += OnClosed;
         network.SettingsRejected += OnSettingsRejected;
         network.StartRejected += OnStartRejected;
+        battleMenu.LeaveRequested += LeaveBattle;
+        AudioVolume.MusicChanged += ApplyMusicVolume;
     }
 
     void OnDisable()
@@ -96,6 +103,8 @@ public class MainFlow : MonoBehaviour
         network.Closed -= OnClosed;
         network.SettingsRejected -= OnSettingsRejected;
         network.StartRejected -= OnStartRejected;
+        battleMenu.LeaveRequested -= LeaveBattle;
+        AudioVolume.MusicChanged -= ApplyMusicVolume;
     }
 
     void Update()
@@ -106,9 +115,34 @@ public class MainFlow : MonoBehaviour
             queued = null;
             run();
         }
-        // AI 대전은 혼자 하는 판이라 Esc로 언제든 그만둘 수 있다. 정리가 끝나면 OnAiDuelEnded가 AI 로비 화면을 다시 올린다.
-        if (aiDuel.IsRunning && transition == null && Keyboard.current != null &&
-            Keyboard.current.escapeKey.wasPressedThisFrame) aiDuel.Stop();
+        UpdateBattleMenu();
+    }
+
+    // 전투 화면에 있다. 온라인은 내 플레이어에게 카메라를 넘긴 뒤부터 로비 화면으로 돌아가기 전까지, AI 대전은 판이 도는 동안이다.
+    bool InBattle => aiDuel.IsRunning || battleVisible;
+
+    // 전투 중 Esc는 바로 나가지 않고 메뉴를 연다. 나가기는 메뉴에서 고른다.
+    // 화면을 바꾸는 중에는 열지 않고, 전투가 끝나면 열려 있던 메뉴를 걷는다.
+    void UpdateBattleMenu()
+    {
+        if (!InBattle)
+        {
+            if (battleMenu.IsOpen) battleMenu.Close();
+            return;
+        }
+        if (transition != null || Keyboard.current == null || !Keyboard.current.escapeKey.wasPressedThisFrame) return;
+        if (battleMenu.IsOpen) battleMenu.Back();
+        else battleMenu.Open(aiLobby
+            ? "나가면 이번 판을 그만두고 AI 로비 화면으로 돌아가요"
+            : "나가면 방이 닫히고, 상대도 시작 화면으로 돌아가요");
+    }
+
+    // 전투 메뉴의 "나가기". AI 대전은 판을 멈추면 OnAiDuelEnded가 AI 로비 화면을 다시 올린다.
+    // 온라인은 방에서 나간다. 서버가 방을 닫아 상대도 시작 화면으로 돌아가고, 나는 OnClosed를 거쳐 시작 화면으로 돌아간다.
+    void LeaveBattle()
+    {
+        if (aiDuel.IsRunning) aiDuel.Stop();
+        else if (battleVisible) network.Cancel();
     }
 
     void Create()
@@ -194,7 +228,7 @@ public class MainFlow : MonoBehaviour
 
     void OnAiDuelFinished(int winnerSlot) => resultBanner.Show(winnerSlot);
 
-    // 승부가 나서 끝났거나 Esc로 그만뒀다. 전투 맵과 플레이어는 AiDuel이 이미 지웠다.
+    // 승부가 나서 끝났거나 전투 메뉴의 나가기로 그만뒀다. 전투 맵과 플레이어는 AiDuel이 이미 지웠다.
     void OnAiDuelEnded()
     {
         if (transition != null) StopCoroutine(transition);

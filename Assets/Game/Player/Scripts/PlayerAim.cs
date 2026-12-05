@@ -20,7 +20,7 @@ public class PlayerAim : MonoBehaviour
             motor.Look(lookTarget.Value - transform.position, Time.deltaTime);
             return;
         }
-        if (motor.IsAttacking) return;
+        if (motor.IsAttacking || PlayerInputGate.Blocked) return;
         Ray ray = Camera.main.ScreenPointToRay(mousePosition);
 
         Plane groundPlane = new Plane(Vector3.up, transform.position);

@@ -201,6 +201,9 @@ public class PlayerAttack : MonoBehaviour
             return;
         }
 
+        // 메뉴가 떠서 입력을 막으면 모으던 차징은 버린다. 버튼을 뗀 입력이 메뉴 클릭과 섞이지 않게 한다.
+        if (isCharging && PlayerInputGate.Blocked) CancelAttack();
+
         // PlayerAim updates first so the preview follows this frame's aim.
         if (isCharging && currentWeapon != null && currentWeapon is IChargeableWeapon chargeable)
             chargeable.ShowChargePreview(ChargeRatio);
@@ -260,7 +263,7 @@ public class PlayerAttack : MonoBehaviour
         if (statusEffects != null && statusEffects.StunActiveNet)
             return;
 
-        if (AttackInputBlocked || InventoryChangePending || currentWeapon == null || IsAttacking || isCharging || IsOnCooldown ||
+        if (PlayerInputGate.Blocked || AttackInputBlocked || InventoryChangePending || currentWeapon == null || IsAttacking || isCharging || IsOnCooldown ||
             (playerHealth != null && playerHealth.IsDead))
         {
             return;
@@ -412,6 +415,7 @@ public class PlayerAttack : MonoBehaviour
 
     private void OnInteract(InputAction.CallbackContext context)
     {
+        if (PlayerInputGate.Blocked) return;
         // 입력 감지
         PlayerWeaponInventory inventory = GetComponent<PlayerWeaponInventory>();
 
@@ -423,6 +427,7 @@ public class PlayerAttack : MonoBehaviour
 
     private void OnSwapWeapon(InputAction.CallbackContext context)
     {
+        if (PlayerInputGate.Blocked) return;
         if (statusEffects != null && statusEffects.StunActiveNet)
             return;
         PlayerWeaponInventory inventory = GetComponent<PlayerWeaponInventory>();
