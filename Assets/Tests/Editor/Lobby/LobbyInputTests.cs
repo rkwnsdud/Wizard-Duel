@@ -517,16 +517,27 @@ public class LobbyInputTests : PlayModeTestFixture
         int blockCount = map.Blocks.Count;
         Transform root = Field<Transform>(background, "backgroundRoot");
         Transform farGround = null;
+        Transform fog = null;
         foreach (Transform child in root)
+        {
             if (child.name.StartsWith("FarGround")) farGround = child;
+            if (child.name == ArenaBackgroundBuilderNew.EdgeFogName) fog = child;
+        }
         Assert.That(farGround, Is.Not.Null);
-        // 배경 루트 아래는 FarGround를 빼고 모두 물결에 들어간다. FarGround는 조각이 가라앉는 바닥이라 그대로 있다.
+        Assert.That(fog, Is.Not.Null, "The background must be ringed with edge fog.");
+        // 배경 루트 아래는 FarGround와 안개를 빼고 모두 물결에 들어간다. 둘은 조각이 가라앉는 바닥과 그 위 공기라 그대로 있다.
         Assert.That(pieces.Count - blockCount, Is.GreaterThan(0));
-        Assert.That(pieces.Count - blockCount, Is.EqualTo(root.childCount - 1));
+        Assert.That(pieces.Count - blockCount, Is.EqualTo(root.childCount - 2));
         // Transform은 자식을 도는 IEnumerable이라 CollectionAssert는 자식 없는 Transform끼리 같다고 본다. 참조로 비교한다.
         bool farGroundListed = false;
-        foreach (Transform piece in pieces) farGroundListed |= piece == farGround;
+        bool fogListed = false;
+        foreach (Transform piece in pieces)
+        {
+            farGroundListed |= piece == farGround;
+            fogListed |= piece == fog;
+        }
         Assert.That(farGroundListed, Is.False, "FarGround must stay out of the wave.");
+        Assert.That(fogListed, Is.False, "Edge fog must stay out of the wave.");
         Assert.That(farGround.position.y, Is.EqualTo(Field<float>(background, "farGroundY")).Within(0.001f));
 
         // 물결은 맵 가장자리에서 끝나지 않고 배경 바깥까지 이어진다. 가장 먼 조각은 아직 출발하지 않았다.
@@ -544,12 +555,38 @@ public class LobbyInputTests : PlayModeTestFixture
         Vector3 sunk = homes[farthest] + Vector3.down * Field<float>(backdrop, "sinkDepth");
         Assert.That(Vector3.Distance(pieces[farthest].localPosition, sunk), Is.LessThan(0.001f));
 
+        // 안개도 물결을 따른다. 가장 먼 조각과 함께 출발하는 바깥 안개는 아직 보이지 않는다.
+        float[] fogDelays = Field<float[]>(backdrop, "fogDelays");
+        float[] fogLevels = Field<float[]>(backdrop, "fogLevels");
+        Assert.That(fogLevels.Length, Is.EqualTo(background.FogPointCount));
+        Assert.That(fogLevels.Length, Is.GreaterThan(0));
+        int hiddenFog = 0;
+        for (int i = 0; i < fogLevels.Length; i++)
+        {
+            Assert.That(fogDelays[i], Is.LessThanOrEqualTo(delays[farthest] + 0.0001f), "Fog must not lengthen the wave.");
+            if (fogDelays[i] >= delays[farthest] - 0.0001f)
+            {
+                hiddenFog++;
+                Assert.That(fogLevels[i], Is.EqualTo(0f), "Fog beyond the wave front must stay hidden.");
+            }
+        }
+        Assert.That(hiddenFog, Is.GreaterThan(0));
+        Color[] fogColors = fog.GetComponent<MeshFilter>().sharedMesh.colors;
+        float fogAlpha = 0f;
+        foreach (Color color in fogColors) fogAlpha = Mathf.Max(fogAlpha, color.a);
+
         // 맵을 붙잡으면 배경까지 모두 제자리로 돌아온다.
         SetField(backdrop, "blockDuration", 0.05f);
         backdrop.HoldTitle();
         yield return WaitForRuntime(delays[farthest] + 0.2f);
         for (int p = 0; p < pieces.Count; p++)
             Assert.That(Vector3.Distance(pieces[p].localPosition, homes[p]), Is.LessThan(0.001f));
+        // 처음에는 물결이 막 출발해 안개가 거의 없었고, 다 서면 원래 진하기로 돌아온다.
+        Assert.That(fogAlpha, Is.LessThan(0.5f), "Fog must start hidden with the sunken pieces.");
+        foreach (float level in fogLevels) Assert.That(level, Is.EqualTo(1f));
+        float settledAlpha = 0f;
+        foreach (Color color in fog.GetComponent<MeshFilter>().sharedMesh.colors) settledAlpha = Mathf.Max(settledAlpha, color.a);
+        Assert.That(settledAlpha, Is.GreaterThan(0.5f));
     }
 
     // 로비 화면에서 부시 밀도만 바꾸면 미리보기 맵 전체를 다시 솟게 하지 않는다.

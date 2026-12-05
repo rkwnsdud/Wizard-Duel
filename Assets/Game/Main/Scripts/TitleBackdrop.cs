@@ -115,6 +115,10 @@ public class TitleBackdrop : MonoBehaviour
     float[] delays;
     // 가장 먼 조각이 출발하는 시간. 물결은 이 조각까지 제자리에 서면 끝난다.
     float lastDelay;
+    // 배경 가장자리 안개 꼭짓점(ArenaBackgroundBuilderNew.FogPointCount)의 출발 시간과 지금 보이는 정도(0~1).
+    // 안개는 조각처럼 움직이지 않고, 그 자리 조각이 가라앉은 만큼 옅어지고 솟은 만큼 짙어진다.
+    float[] fogDelays = new float[0];
+    float[] fogLevels = new float[0];
 
     void OnEnable()
     {
@@ -211,6 +215,7 @@ public class TitleBackdrop : MonoBehaviour
         var groundDrops = new Dictionary<Vector3, float>();
         var bushDrops = new Dictionary<Vector3, float>();
         RecordDrops(groundDrops, bushDrops);
+        float[] fogBefore = fogLevels;
         try
         {
             Rebuild(settings);
@@ -221,6 +226,7 @@ public class TitleBackdrop : MonoBehaviour
             // 물결 도중에 멈췄을 수 있으니 이전 맵을 배경까지 제자리에 세운다.
             IReadOnlyList<Transform> pieces = map.Pieces;
             for (int p = 0; homes != null && p < pieces.Count; p++) pieces[p].localPosition = homes[p];
+            ShowFog(1f);
             return false;
         }
 
@@ -234,6 +240,12 @@ public class TitleBackdrop : MonoBehaviour
                 if (!(bush ? bushDrops : groundDrops).TryGetValue(homes[p], out float drop))
                     drop = bush ? -sinkDepth : 0f;
                 pieces[p].localPosition = homes[p] + Vector3.up * drop;
+            }
+            // 바닥이 같으면 안개도 같은 모양으로 다시 깔렸다. 하던 진하기에서 이어 간다.
+            if (fogBefore.Length == fogLevels.Length)
+            {
+                Array.Copy(fogBefore, fogLevels, fogLevels.Length);
+                ApplyFog();
             }
             StartCoroutine(Settle());
         }
@@ -285,6 +297,7 @@ public class TitleBackdrop : MonoBehaviour
             if (homes != null && homes.Length == pieces.Count)
                 for (int p = 0; p < pieces.Count; p++)
                     if (pieces[p] != null) pieces[p].localPosition = homes[p];
+            ShowFog(1f);
             map.gameObject.SetActive(false);
         }
         if (background != null) background.gameObject.SetActive(false);
@@ -502,6 +515,16 @@ public class TitleBackdrop : MonoBehaviour
             delays[p] = new Vector2(fromCenter.x, fromCenter.z).magnitude / radius * waveDuration;
             lastDelay = Mathf.Max(lastDelay, delays[p]);
         }
+        // 안개도 같은 빠르기로 뒤따른다. 가장 먼 조각보다 바깥쪽 안개는 그 조각과 함께 움직여 물결 길이가 늘지 않는다.
+        int fogCount = background != null ? background.FogPointCount : 0;
+        fogDelays = new float[fogCount];
+        fogLevels = new float[fogCount];
+        for (int i = 0; i < fogCount; i++)
+        {
+            Vector3 fromCenter = map.transform.InverseTransformPoint(background.FogPointPosition(i));
+            fogDelays[i] = Mathf.Min(new Vector2(fromCenter.x, fromCenter.z).magnitude / radius * waveDuration, lastDelay);
+            fogLevels[i] = 1f;
+        }
 
         ground.localScale = new Vector3(radius, 1f, radius);
         Aim();
@@ -560,6 +583,12 @@ public class TitleBackdrop : MonoBehaviour
                 float height = riseCurve.Evaluate(rising ? t : 1f - t);
                 pieces[p].localPosition = homes[p] + Vector3.down * (sinkDepth * (1f - height));
             }
+            for (int i = 0; i < fogLevels.Length; i++)
+            {
+                float t = Mathf.Clamp01((time - fogDelays[i]) / blockDuration);
+                fogLevels[i] = Mathf.Clamp01(riseCurve.Evaluate(rising ? t : 1f - t));
+            }
+            ApplyFog();
             if (time >= lastDelay + blockDuration) yield break;
             yield return null;
         }
@@ -572,6 +601,7 @@ public class TitleBackdrop : MonoBehaviour
         IReadOnlyList<Transform> pieces = map.Pieces;
         float[] starts = new float[pieces.Count];
         for (int p = 0; p < pieces.Count; p++) starts[p] = pieces[p].localPosition.y - homes[p].y;
+        float[] fogStarts = (float[])fogLevels.Clone();
         for (float time = 0f; ; time += Time.deltaTime)
         {
             for (int p = 0; p < pieces.Count; p++)
@@ -579,9 +609,29 @@ public class TitleBackdrop : MonoBehaviour
                 float t = Mathf.Clamp01((time - delays[p]) / blockDuration);
                 pieces[p].localPosition = homes[p] + Vector3.up * (starts[p] * (1f - riseCurve.Evaluate(t)));
             }
+            // 조각이 남은 깊이를 줄여 가는 것처럼, 안개도 모자란 진하기를 같은 비율로 채운다.
+            for (int i = 0; i < fogLevels.Length; i++)
+            {
+                float t = Mathf.Clamp01((time - fogDelays[i]) / blockDuration);
+                fogLevels[i] = Mathf.Clamp01(1f - (1f - fogStarts[i]) * (1f - riseCurve.Evaluate(t)));
+            }
+            ApplyFog();
             if (time >= lastDelay + blockDuration) yield break;
             yield return null;
         }
+    }
+
+    // 안개 진하기를 배경에 넘긴다.
+    void ApplyFog()
+    {
+        if (background != null && fogLevels.Length > 0) background.SetFogLevels(fogLevels);
+    }
+
+    // 물결 없이 안개를 한 번에 맞춘다(제자리에 세울 때는 1).
+    void ShowFog(float level)
+    {
+        for (int i = 0; i < fogLevels.Length; i++) fogLevels[i] = level;
+        ApplyFog();
     }
 
     void LateUpdate()

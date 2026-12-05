@@ -314,6 +314,7 @@ Wizard-Duel/
 │  │  └─ Weapons/             무기 5종(BasicWand, ExplosionMagicBook, FireCenser, LightningStaff, LightOrb), 공통 계약(Common), 정의(Definitions)
 │  ├─ Input/                  PlayerInputActions 입력 액션과 생성 래퍼 (WizardDuel.Input)
 │  ├─ Map/                    맵 조립, 블록, 배경, 맵 지문, 바닥·벽·부시·스폰·텔레포트 프리팹·아트 (WizardDuel.Map)
+│  │  ├─ Resources/           배경 가장자리 안개 셰이더(MapEdgeFog)
 │  │  └─ Generation/          맵 생성기(WizardDuel.MapGeneration)
 │  ├─ Scenes/                 게임 본편(Main)과 오프라인 테스트 씬(DuelOfflineTest)
 │  ├─ Settings/               URP 파이프라인·렌더러·볼륨 프로필·카메라 설정
